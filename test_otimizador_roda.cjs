@@ -60,7 +60,16 @@ const pedido = (extra = {}) => ({ pontos: 500, obrigatorio: { perks: [], revelac
   assert.strictEqual(j.points.reduce((a, b) => a + b, 0), r.gasto);
   sorc.fatias.forEach((fa, i) => assert.strictEqual(j.points[fa.w26], r.vetor[i]));
 
-  // 8) as 5 vocações resolvem
+  // 8) pontos mínimos iguais aos do Wheel Optimizer do TibiaPal (conferido com o REA e o otimizador deles em 02/12/2026)
+  const minimo = (ob) => { const x = M.otimizar(highs, sorc, pedido({ pontos: 0, obrigatorio: { perks: [], revelacao: {}, gemas: 0, gemasRevelacao: [], ...ob } }), { variantes: 1 }); return x.status === 'ok' ? 0 : x.minimo; };
+  assert.strictEqual(minimo({ revelacao: { 'top-right': 2 } }), 375);
+  assert.strictEqual(minimo({ revelacao: { 'bottom-left': 1 } }), 125);
+  assert.strictEqual(minimo({ perks: [{ perk: 'augmented-death-echo', copias: 1 }] }), 225);
+  assert.strictEqual(minimo({ gemas: 1 }), 50);
+  r = M.otimizar(highs, sorc, pedido({ pontos: 400, obrigatorio: { perks: [{ perk: 'augmented-death-echo', copias: 1 }], revelacao: { 'top-right': 2, 'bottom-left': 1 }, gemas: 1, gemasRevelacao: [] } }));
+  assert.deepStrictEqual([r.status, r.minimo, r.faltam, r.noMinimo.gasto], ['nao_cabe', 500, 100, 500]);   // "precisa de 500 (100 a mais)" e a roda pronta no mínimo
+
+  // 9) as 5 vocações resolvem
   for (const v of Object.keys(dados.vocacoes)) assert.strictEqual(M.otimizar(highs, dados.vocacoes[v], pedido(), { variantes: 1 }).status, 'ok');
   console.log('OK otimizador');
 })().catch((e) => { console.error(e); process.exit(1); });

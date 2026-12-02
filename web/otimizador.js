@@ -275,9 +275,11 @@ function otmDesenharResultado() {
   if (r.status === 'nao_cabe') {
     const conf = r.conflitos.map((c) => `<li>${esc(c.tipo === 'perk' ? otmPerk(c.perk).nome + (c.copias > 1 ? ' ×' + c.copias : '') : c.tipo === 'revelacao' ? otmDominio(c.dominio).revelacao + ' estágio ' + OTM_ROMANO[c.estagio] : c.n + ' gem vessels')}:
       ${c.minimoSem === null ? 'continua impossível sem ele' : r.minimo === null ? `sem ele dá a partir de ${c.minimoSem} pontos` : `sem ele: ${c.minimoSem} pontos (−${c.economia})`}</li>`).join('');
-    cab = `<div class="otm-aviso"><b>Os obrigatórios não cabem.</b> ${r.motivo === 'impossivel' ? 'Eles se excluem com qualquer número de pontos.' : `Precisa de ${r.minimo} pontos: faltam ${r.faltam}.`}
-      ${conf ? `<div class="dica" style="margin-top:6px">O que mais pesa:</div><ul class="otm-ul">${conf}</ul>` : ''}</div>`;
-    if (r.noMinimo) { roda = r.noMinimo; cab += `<p class="dica">A roda abaixo é a mais barata que cumpre os obrigatórios: ${r.minimo} pontos.</p>`; }
+    cab = `<div class="otm-aviso">${r.motivo === 'impossivel' ? '<b>Os obrigatórios não cabem juntos.</b> Eles se excluem com qualquer número de pontos.'
+      : `<b>Pontos insuficientes.</b> Você colocou ${ped.pontos}. A roda abaixo cumpre todos os obrigatórios e precisa de pelo menos <b>${r.minimo}</b> pontos (<b>${r.faltam} a mais</b>). Abrir no Planner já usa esses ${r.minimo} pontos.`}
+      ${conf ? `<div class="dica" style="margin-top:6px">O que mais pesa:</div><ul class="otm-ul">${conf}</ul>` : ''}
+      <div style="margin-top:8px"><button class="btn btn-sm btn-primary" id="otm-editar" title="Volta ao formulário: tudo o que você preencheu continua lá">✎ Editar requisitos</button></div></div>`;
+    if (r.noMinimo) roda = r.noMinimo;
   } else roda = r.variantes[OTM.variante] || r;
   if (!roda) { alvo.innerHTML = cab; return; }
   const abas = r.status === 'ok' && r.variantes.length > 1 ? `<div class="abas" style="margin:0 0 8px">${r.variantes.map((_, k) => `<span class="pilula ${k === OTM.variante ? 'on' : ''}" data-otm-var="${k}">Variante ${k + 1}</span>`).join('')}</div>`
@@ -332,6 +334,7 @@ $('otm-res').addEventListener('click', async (e) => {
   const v = e.target.closest('[data-otm-var]'), fatia = e.target.closest('[data-otm-fatia]'), roda = otmRodaAtual();
   if (v) { OTM.variante = +v.dataset.otmVar; OTM.fatia = null; otmDesenharResultado(); return; }
   if (fatia) { otmEscolherFatia(+fatia.dataset.otmFatia); return; }
+  if (e.target.id === 'otm-editar') { $('otm-form').scrollIntoView({ block: 'start' }); $('otm-pontos').focus({ preventScroll: true }); return; }   // o pedido fica guardado: nada se apaga
   if (!roda) return;
   if (e.target.id === 'otm-planner') { wodAba('planner'); abrirRodaNoPlanner(roda.codigo); }
   else if (e.target.id === 'otm-copiar') { (await api.copiar(roda.codigo)) ? toast('Código da roda copiado.') : toast('Não consegui copiar.', true); }
