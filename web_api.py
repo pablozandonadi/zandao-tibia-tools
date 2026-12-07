@@ -393,8 +393,10 @@ class API:
     def obs_estado(self):
         import overlay
         cliente = overlay.cliente_do_tibia() if os.name == "nt" else None
+        obs = obs_live.conexao_obs()   # a senha não vai para a tela: só se o app achou o OBS e se o WebSocket está ligado
         return {**obs_live.painel(), "endereco": f"http://127.0.0.1:{versao.porta_obs(versao.CANAL_APP)}/obs",
-                "tibia": {"w": cliente[2], "h": cliente[3]} if cliente else None}
+                "tibia": {"w": cliente[2], "h": cliente[3]} if cliente else None,
+                "obs": {"ativo": obs["ativo"]} if obs else None}
 
     def obs_ligar(self, ligar):
         porta = versao.porta_obs(versao.CANAL_APP)

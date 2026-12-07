@@ -98,12 +98,55 @@ class ServidorTests(unittest.TestCase):
         self.assertEqual(self.pedir('POST', '/obs/status', corpo=corpo, cabecalhos={'X-Tibia-Tudo': '1', 'Content-Type': 'application/json'})[0], 204)
         self.assertEqual(obs_live.painel()['status'], 'OBS conectado: 2 Mirrors')
 
+    def test_senha_do_obs_so_com_o_cabecalho_do_app(self):
+        with patch.object(obs_live, 'conexao_obs', return_value={'ativo': True, 'porta': 4455, 'senha': 'segredo'}):
+            self.assertEqual(self.pedir('GET', '/obs/conexao')[0], 403)   # um site não manda esse cabeçalho sem permissão do navegador
+            self.assertEqual(self.pedir('GET', '/obs/conexao', host='site-malicioso.com', cabecalhos={'X-Tibia-Tudo': '1'})[0], 403)
+            status, _, corpo = self.pedir('GET', '/obs/conexao', cabecalhos={'X-Tibia-Tudo': '1'})
+        self.assertEqual((status, json.loads(corpo)), (200, {'ativo': True, 'porta': 4455, 'senha': 'segredo'}))
+
     def test_ligar_de_novo_nao_abre_outro_servidor(self):
         self.assertTrue(obs_live.ligar(0))
         self.assertEqual(obs_live.painel()['porta'], self.porta)
 
 
+class ConexaoObsTests(unittest.TestCase):
+    def ler(self, conteudo):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as appdata:
+            if conteudo is not None:
+                pasta = os.path.join(appdata, 'obs-studio', 'plugin_config', 'obs-websocket')
+                os.makedirs(pasta)
+                with open(os.path.join(pasta, 'config.json'), 'w', encoding='utf-8') as f:
+                    f.write(conteudo)
+            with patch.dict(os.environ, {'APPDATA': appdata}):
+                return obs_live.conexao_obs()
+
+    def test_le_a_senha_que_o_obs_guardou(self):
+        cfg = {'alerts_enabled': False, 'auth_required': True, 'first_load': False, 'server_enabled': True, 'server_password': 'abc123', 'server_port': 4456}
+        self.assertEqual(self.ler(json.dumps(cfg)), {'ativo': True, 'porta': 4456, 'senha': 'abc123'})
+        self.assertEqual(self.ler(json.dumps({**cfg, 'auth_required': False, 'server_enabled': False})), {'ativo': False, 'porta': 4456, 'senha': ''})
+
+    def test_sem_obs_ou_arquivo_estragado_cai_na_senha_do_endereco(self):
+        self.assertIsNone(self.ler(None))
+        self.assertIsNone(self.ler('{quebrado'))
+        self.assertIsNone(self.ler('[]'))
+
+
 class PainelTests(unittest.TestCase):
+    def test_tela_sabe_se_o_websocket_esta_ligado_sem_ver_a_senha(self):
+        import web_api
+        api = web_api.API.__new__(web_api.API)
+        with patch.object(overlay, 'cliente_do_tibia', return_value=None):
+            with patch.object(obs_live, 'conexao_obs', return_value={'ativo': True, 'porta': 4455, 'senha': 'segredo'}):
+                r = api.obs_estado()
+            self.assertEqual(r['obs'], {'ativo': True})
+            self.assertNotIn('segredo', json.dumps(r))
+            with patch.object(obs_live, 'conexao_obs', return_value=None):
+                self.assertIsNone(api.obs_estado()['obs'])   # OBS não achado: a tela mostra o campo da senha
+
+
     def test_ligar_lembra_e_porta_ocupada_avisa(self):
         import os
         import tempfile

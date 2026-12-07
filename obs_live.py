@@ -66,6 +66,19 @@ def estado():
     return {'tibia': {'w': largura, 'h': altura}, 'camadas': camadas, 'mirrors': list(mirror_native.VISIVEIS)}
 
 
+def conexao_obs():
+    """O WebSocket do OBS como o próprio OBS guardou (vale a senha atual, mesmo depois de "Gerar senha" + Aplicar).
+    {'ativo', 'porta', 'senha'}, ou None se o OBS não guarda a configuração aqui (ex.: OBS portátil)."""
+    caminho = os.path.join(os.environ.get('APPDATA', ''), 'obs-studio', 'plugin_config', 'obs-websocket', 'config.json')
+    try:
+        with open(caminho, encoding='utf-8-sig') as f:
+            c = json.load(f)
+        return {'ativo': bool(c.get('server_enabled')), 'porta': int(c.get('server_port') or 4455),
+                'senha': str(c.get('server_password') or '') if c.get('auth_required') else ''}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
 def png(hwnd):
     item = layered_image.ULTIMAS.get(hwnd)
     if not item:
@@ -103,6 +116,10 @@ class _Pedido(BaseHTTPRequestHandler):
                 return self._responder(200, 'text/html; charset=utf-8' if nome == 'obs.html' else 'text/javascript; charset=utf-8', f.read())
         if caminho == '/obs/estado':
             return self._responder(200, 'application/json', json.dumps(estado()).encode())
+        if caminho == '/obs/conexao':   # tem a senha do OBS: o cabeçalho próprio exige permissão que um site não tem
+            if self.headers.get('X-Tibia-Tudo') != '1':
+                return self._responder(403)
+            return self._responder(200, 'application/json', json.dumps(conexao_obs()).encode())
         achado = re.fullmatch(r'/obs/camada/(\d{1,20})\.png', caminho)
         dados = png(int(achado.group(1))) if achado else None
         if dados:

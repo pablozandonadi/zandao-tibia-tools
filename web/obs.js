@@ -2,7 +2,8 @@
    Desenha as camadas do app (barras dos timers, avisos, brilho e nome dos Mirrors) por cima da Captura de jogo e,
    pelo WebSocket do OBS, monta a cena "Tibia Tudo · Mirrors" com cópias recortadas da Captura de jogo no lugar de cada
    Mirror: o item é pixel do Tibia, protegido contra captura, e só a Captura de jogo do OBS consegue mostrá-lo.
-   A senha do WebSocket vem depois do # no endereço: o que vem depois do # nunca é enviado a servidor nenhum. */
+   A senha do WebSocket o app lê da configuração do próprio OBS (/obs/conexao). Sem ela (ex.: OBS portátil), vale a senha
+   depois do # no endereço: o que vem depois do # nunca é enviado a servidor nenhum. */
 (function (raiz) {
   'use strict';
   const CENA = 'Tibia Tudo · Mirrors';
@@ -124,7 +125,7 @@
     ws.onclose = (e) => {
       for (const p of pendentes.values()) p.falha(new Error('Conexão com o OBS fechada.'));
       pendentes.clear();
-      aoFechar(e.code === 4009 ? 'Senha do WebSocket do OBS errada: copie o endereço de novo no Tibia Tudo.' : 'Sem conexão com o WebSocket do OBS: ligue em Ferramentas › Configurações do servidor WebSocket.');
+      aoFechar(e.code === 4009 ? 'Senha do WebSocket do OBS errada: copie o endereço de novo no Tibia Tudo.' : 'Sem conexão com o WebSocket do OBS: ligue em Ferramentas › Configurações do servidor WebSocket.', e.code);
     };
     return ws;
   }
@@ -134,13 +135,12 @@
 
   // ---------------- a página ----------------
   const opcoes = new URLSearchParams(location.hash.slice(1));
-  const senha = opcoes.get('senha') || '', usarObs = opcoes.has('senha') || opcoes.get('obs') === '1';
-  const portaObs = /^\d{2,5}$/.test(opcoes.get('porta') || '') ? opcoes.get('porta') : '4455';
+  const senhaUrl = opcoes.get('senha') || '', portaUrl = /^\d{2,5}$/.test(opcoes.get('porta') || '') ? opcoes.get('porta') : '4455';
   const endereco = location.href.split('#')[0];
   if (location.hash) history.replaceState(null, '', location.pathname);   // a senha não fica à vista em mais nada da página
   const palco = document.getElementById('palco'), imagens = new Map();
   let est = { tibia: null, camadas: [], mirrors: [] }, req = null, ctx = { nomeFonte: opcoes.get('fonte') || '' }, ocupado = false, assinatura = '', ultimaSinc = 0;
-  let status = usarObs ? 'Conectando ao OBS…' : 'Sem WebSocket: só as camadas do app (barras, avisos e brilhos).';
+  let status = 'Conectando ao OBS…';
 
   async function sha256b64(texto) {
     const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto)));
@@ -174,20 +174,28 @@
     } catch (e) { status = e.message; ultimaSinc = agora; assinatura = ''; }
     finally { ocupado = false; }
   }
-  function ligarObs() {
-    conectarObs(`ws://127.0.0.1:${portaObs}`, senha, (r) => { req = r; ctx = { nomeFonte: ctx.nomeFonte }; assinatura = ''; },
-      (motivo) => { req = null; status = motivo; setTimeout(ligarObs, 5000); }, WebSocket, sha256b64);
+  async function ligarObs() {   // a cada tentativa o app relê a senha e a porta que o OBS guardou: trocou a senha no OBS, a página acompanha
+    let c;
+    try { const r = await fetch('/obs/conexao', { cache: 'no-store', headers: { 'X-Tibia-Tudo': '1' } }); if (r.ok) c = await r.json(); } catch (e) {}
+    if (c === undefined) return setTimeout(ligarObs, 5000);   // app fechado: espera ele voltar
+    if (c && !c.ativo) { status = 'O WebSocket está desligado no OBS: Ferramentas › Configurações do servidor WebSocket › Ativar.'; return setTimeout(ligarObs, 5000); }
+    conectarObs(`ws://127.0.0.1:${c ? c.porta : portaUrl}`, c ? c.senha : senhaUrl, (r) => { req = r; ctx = { nomeFonte: ctx.nomeFonte }; assinatura = ''; },
+      (motivo, codigo) => {
+        req = null;
+        status = codigo === 4009 && c ? 'O OBS recusou a senha que ele mesmo guardou: no OBS, abra Ferramentas › Configurações do servidor WebSocket e clique em OK.' : motivo;
+        setTimeout(ligarObs, 5000);
+      }, WebSocket, sha256b64);
   }
   async function ciclo() {
     try { est = await (await fetch('/obs/estado', { cache: 'no-store' })).json(); }
     catch (e) { est = { tibia: null, camadas: [], mirrors: [] }; }   // app fechado: a página fica transparente e tenta de novo
     desenhar();
-    if (usarObs) await sincronizarObs();
+    await sincronizarObs();
     setTimeout(ciclo, 150);
   }
   setInterval(() => {   // o painel do app mostra este status (a página não escreve nada na live)
     fetch('/obs/status', { method: 'POST', headers: { 'X-Tibia-Tudo': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: status }) }).catch(() => {});
   }, 3000);
-  if (usarObs) ligarObs();
+  ligarObs();
   ciclo();
 })(typeof window !== 'undefined' ? window : globalThis);
