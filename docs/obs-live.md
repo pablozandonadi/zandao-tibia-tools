@@ -12,6 +12,7 @@ Mostra na live o que o app desenha por cima do Tibia: barras dos timers (UE, uta
   - ajusta a largura × altura da Fonte de navegador para a área do jogo;
   - cria a cena **"Tibia Tudo · Mirrors"** com cópias (referências) recortadas da Captura de jogo no lugar de cada Mirror (`mirror_native.VISIVEIS`) e põe essa cena logo abaixo da página, com a mesma posição, escala e recorte (`alinhar`);
   - esconde a cena quando o Tibia perde o foco (como na tela) e realinha a cada 3 s.
+- **OBS aberto antes do app:** a Fonte de navegador fica vazia (o app ainda não respondia). Ao abrir o app (e ao Ligar a Live), `avisar_obs` entra no WebSocket do OBS (`_ObsWs`, cliente mínimo sem bibliotecas) e aperta "Atualizar" (`refreshnocache`) só nas Fontes de navegador com o endereço deste app. Depois de uma atualização do app, a fonte já pega a página nova.
 - A senha nunca vai para a tela do app (`obs_estado` só diz se o WebSocket está ativo) nem é salva. O `#` nunca vai para servidor nenhum; a página tira o `#` do endereço ao abrir.
 
 ## Passos do usuário
@@ -28,4 +29,4 @@ Mostra na live o que o app desenha por cima do Tibia: barras dos timers (UE, uta
 ## Limites
 
 - Com "limites" (bounds) na Fonte de navegador que não deixam a página preencher a caixa, a cena dos Mirrors pode deslocar.
-- Se o OBS abrir antes do app, a Fonte de navegador fica vazia até ser atualizada (botão direito › Atualizar) ou o OBS reabrir.
+- Sem o OBS aberto quando o app abre, nada a fazer: o OBS carrega a página quando abrir.

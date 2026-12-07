@@ -402,6 +402,8 @@ class API:
         porta = versao.porta_obs(versao.CANAL_APP)
         if ligar:
             ok = obs_live.ligar(porta)
+            if ok:
+                obs_live.avisar_obs(porta)
         else:
             obs_live.desligar()
             ok = True

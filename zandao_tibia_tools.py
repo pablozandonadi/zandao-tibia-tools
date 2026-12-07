@@ -49,7 +49,8 @@ def main():
     prefs = ler_prefs()
     if prefs.get("obs_live"):   # a Live no OBS estava ligada: a Fonte de navegador do OBS volta a funcionar sozinha
         import obs_live
-        obs_live.ligar(porta_obs(CANAL_APP))
+        if obs_live.ligar(porta_obs(CANAL_APP)):
+            obs_live.avisar_obs(porta_obs(CANAL_APP))   # OBS aberto antes do app: a fonte recarrega e aparece
     modo = prefs.get("modo", "normal")
     tamanho = prefs.get("tamanhos", {}).get(modo, TAMANHO_GADGET if modo == "gadget" else TAMANHO_NORMAL)
     api._modo_janela = modo

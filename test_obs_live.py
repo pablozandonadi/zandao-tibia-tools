@@ -134,6 +134,89 @@ class ConexaoObsTests(unittest.TestCase):
         self.assertIsNone(self.ler('[]'))
 
 
+class ObsDeMentira:
+    """Servidor obs-websocket 5 de mentira, com quadros de verdade: confere o login e responde aos pedidos."""
+    SENHA = 'supersecretpassword'
+    SALT, DESAFIO = 'lM1GncleQOaCu9lT1yeUZhFYnqhsLLP1G5lAGo3ixaI=', '+IxH4CnCiqpX1rM9scsNynZzbOe4KhDeYcTNS3PDaeY='
+
+    def __init__(self, fontes):
+        import socket
+        import threading
+        self.fontes, self.pedidos, self.login = fontes, [], None
+        self.servidor = socket.create_server(('127.0.0.1', 0))
+        self.porta = self.servidor.getsockname()[1]
+        threading.Thread(target=self._atender, daemon=True).start()
+
+    @staticmethod
+    def _quadro(op, dados):   # do servidor: sem máscara
+        n = len(dados)
+        return bytes([0x80 | op, n]) + dados if n < 126 else bytes([0x80 | op, 126]) + n.to_bytes(2, 'big') + dados
+
+    @staticmethod
+    def _receber(f):   # do cliente: sempre mascarado
+        b0, b1 = f.read(2)
+        n = b1 & 0x7F
+        if n == 126:
+            n = int.from_bytes(f.read(2), 'big')
+        mascara = f.read(4)
+        return b0 & 0x0F, bytes(b ^ mascara[i % 4] for i, b in enumerate(f.read(n)))
+
+    def _atender(self):
+        import base64
+        import hashlib
+        sha = lambda t: base64.b64encode(hashlib.sha256(t.encode()).digest()).decode()
+        conn, _ = self.servidor.accept()
+        self.servidor.close()
+        with conn, conn.makefile('rb') as f:
+            while f.readline() not in (b'\r\n', b''):
+                pass
+            conn.sendall(b'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n')
+            enviar = lambda m: conn.sendall(self._quadro(1, json.dumps(m).encode()))
+            enviar({'op': 0, 'd': {'rpcVersion': 1, 'authentication': {'challenge': self.DESAFIO, 'salt': self.SALT}}})
+            self.login = json.loads(self._receber(f)[1])['d'].get('authentication')
+            if self.login != sha(sha(self.SENHA + self.SALT) + self.DESAFIO):
+                conn.sendall(self._quadro(8, (4009).to_bytes(2, 'big')))
+                return
+            enviar({'op': 2, 'd': {'negotiatedRpcVersion': 1}})
+            while True:
+                op, dados = self._receber(f)
+                if op == 8:
+                    return
+                d = json.loads(dados)['d']
+                tipo, resposta = d['requestType'], {}
+                self.pedidos.append((tipo, d['requestData']))
+                if tipo == 'GetInputList':
+                    resposta = {'inputs': [{'inputName': n} for n in self.fontes]}
+                elif tipo == 'GetInputSettings':
+                    resposta = {'inputSettings': {'url': self.fontes[d['requestData']['inputName']]}}
+                enviar({'op': 7, 'd': {'requestType': tipo, 'requestId': d['requestId'], 'requestStatus': {'result': True, 'code': 100}, 'responseData': resposta}})
+
+
+class AtualizarNoObsTests(unittest.TestCase):
+    def rodar(self, conexao):
+        with patch.object(obs_live, 'conexao_obs', return_value=conexao):
+            return obs_live.atualizar_no_obs(42011)
+
+    def test_recarrega_so_a_pagina_deste_app(self):
+        obs = ObsDeMentira({'glow+barra': 'http://127.0.0.1:42011/obs#senha=velha', 'beta': 'http://127.0.0.1:42012/obs',
+                            'chat': 'https://exemplo.com/chat?' + 'x' * 200})   # endereço longo: quadro com tamanho em 2 bytes
+        self.assertEqual(self.rodar({'ativo': True, 'porta': obs.porta, 'senha': ObsDeMentira.SENHA}), 1)
+        apertos = [p for p in obs.pedidos if p[0] == 'PressInputPropertiesButton']
+        self.assertEqual(apertos, [('PressInputPropertiesButton', {'inputName': 'glow+barra', 'propertyName': 'refreshnocache'})])
+
+    def test_senha_recusada_obs_fechado_ou_websocket_desligado_nao_quebram(self):
+        obs = ObsDeMentira({'glow+barra': 'http://127.0.0.1:42011/obs'})
+        self.assertEqual(self.rodar({'ativo': True, 'porta': obs.porta, 'senha': 'errada'}), 0)
+        self.assertIsNotNone(obs.login)
+        self.assertEqual(obs.pedidos, [])
+        import socket
+        with socket.create_server(('127.0.0.1', 0)) as s:
+            livre = s.getsockname()[1]
+        self.assertEqual(self.rodar({'ativo': True, 'porta': livre, 'senha': ''}), 0)   # ninguém escutando: OBS fechado
+        self.assertEqual(self.rodar({'ativo': False, 'porta': 1, 'senha': ''}), 0)
+        self.assertEqual(self.rodar(None), 0)
+
+
 class PainelTests(unittest.TestCase):
     def test_tela_sabe_se_o_websocket_esta_ligado_sem_ver_a_senha(self):
         import web_api
@@ -154,8 +237,10 @@ class PainelTests(unittest.TestCase):
         import web_api
         with tempfile.TemporaryDirectory() as pasta, patch.object(web_api, 'PREFS_PATH', os.path.join(pasta, 'preferencias.json')):
             api = web_api.API.__new__(web_api.API)
-            with patch.object(obs_live, 'ligar', return_value=True), patch.object(overlay, 'cliente_do_tibia', return_value=(0, 23, 2560, 1369)):
+            with patch.object(obs_live, 'ligar', return_value=True), patch.object(overlay, 'cliente_do_tibia', return_value=(0, 23, 2560, 1369)), \
+                    patch.object(obs_live, 'avisar_obs') as avisar:
                 r = api.obs_ligar(True)
+            avisar.assert_called_once_with(versao.porta_obs(versao.CANAL_APP))   # o OBS recarrega a fonte que estava vazia
             self.assertTrue(web_api.ler_prefs()['obs_live'])   # liga sozinha na próxima vez que o app abrir
             self.assertEqual(r['tibia'], {'w': 2560, 'h': 1369})
             self.assertEqual(r['endereco'], f'http://127.0.0.1:{versao.porta_obs(versao.CANAL_APP)}/obs')
