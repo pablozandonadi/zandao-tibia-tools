@@ -1,0 +1,47 @@
+/* Mirror › Live no OBS: liga o servidor local (obs_live.py) e monta o endereço da Fonte de navegador.
+   A senha do WebSocket do OBS só entra no endereço copiado, depois do # (a página lê; nenhum servidor recebe) e não é salva. */
+(function () {
+  'use strict';
+  const raiz = () => document.getElementById('obs-live');
+  const api = () => window.pywebview && window.pywebview.api;
+  let est = null;
+
+  const tamanho = () => (est && est.tibia ? `${est.tibia.w} × ${est.tibia.h}` : 'abra o Tibia para ver');
+  function desenhar() {
+    const r = raiz();
+    if (!r || !est) return;
+    r.innerHTML = `<h3 class="sub3" style="margin-top:0">📡 Live no OBS</h3>
+      <p class="dica" style="margin:0 0 8px">Mostra na live tudo o que o app desenha no Tibia: barras de UE e utamo, avisos, brilho e nome dos Mirrors.
+        O item de cada Mirror o OBS recorta sozinho da sua Captura de jogo (o Tibia protege a imagem dele de qualquer outra captura).</p>
+      <div class="acoes" style="align-items:center"><button class="btn ${est.ligado ? '' : 'btn-primary'}" data-obs="ligar">${est.ligado ? 'Desligar' : 'Ligar a Live no OBS'}</button>
+        <span class="dica">${est.ligado ? 'Ligada' : 'Desligada'}</span></div>
+      ${est.erro ? `<p class="dica" style="color:var(--bad)">${esc(est.erro)}</p>` : ''}
+      ${est.ligado ? `<ol style="margin:10px 0 6px;padding-left:20px;line-height:1.6">
+        <li>No OBS: <b>Ferramentas › Configurações do servidor WebSocket</b>, marque <b>Ativar servidor WebSocket</b>, clique em <b>Mostrar informações de conexão</b> e copie a senha.</li>
+        <li>Cole a senha aqui: <input type="password" id="obs-senha" autocomplete="off" placeholder="senha do WebSocket" style="width:200px">
+          <button class="btn btn-sm" data-obs="copiar">Copiar endereço para o OBS</button></li>
+        <li>No OBS, na cena da live: <b>+ › Navegador</b> e cole o endereço em <b>URL</b>. O tamanho (<b id="obs-tamanho">${esc(tamanho())}</b>) a página ajusta sozinha.</li>
+        <li>Botão direito na sua <b>Captura de jogo do Tibia › Transformar › Copiar transformação</b>; botão direito na fonte nova <b>› Transformar › Colar transformação</b>.</li>
+      </ol>
+      <p class="dica" style="margin:0">Página no OBS: <b id="obs-status">${esc(est.status || 'ainda não abriu no OBS')}</b></p>` : ''}`;
+  }
+  async function carregar() {
+    if (!api() || !raiz()) return;
+    const antes = est && est.ligado;
+    try { est = await api().obs_estado(); } catch (e) { return; }
+    if (antes === est.ligado && document.getElementById('obs-status')) {   // só atualiza os textos: não apaga a senha que está sendo digitada
+      document.getElementById('obs-status').textContent = est.status || 'ainda não abriu no OBS';
+      document.getElementById('obs-tamanho').textContent = tamanho();
+    } else desenhar();
+  }
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-obs]');
+    if (!b || !raiz() || !raiz().contains(b)) return;
+    if (b.dataset.obs === 'ligar') { b.disabled = true; est = await api().obs_ligar(!est.ligado); desenhar(); return; }
+    const senha = document.getElementById('obs-senha').value.trim();
+    const endereco = est.endereco + (senha ? '#senha=' + encodeURIComponent(senha) : '#obs=1');
+    (await api().copiar(endereco)) ? toast('Endereço copiado: cole na URL da Fonte de navegador do OBS.') : toast('Não consegui copiar.', true);
+  });
+  window.addEventListener('pywebviewready', carregar);
+  setInterval(() => { if (raiz() && raiz().offsetParent) carregar(); }, 3000);   // só com a página do Mirror aberta
+})();

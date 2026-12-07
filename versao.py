@@ -33,3 +33,8 @@ def porta_http(canal):
     """Porta do servidor local da janela. O pywebview usa 42001 para todo mundo; com a estável e a Beta abertas ao
     mesmo tempo, a segunda janela carregava os arquivos web da primeira. Cada canal tem a sua porta."""
     return 42002 if canal == "beta" else 42001
+
+
+def porta_obs(canal):
+    """Porta do servidor local da Live no OBS (só 127.0.0.1): uma por canal, como a da janela."""
+    return 42012 if canal == "beta" else 42011

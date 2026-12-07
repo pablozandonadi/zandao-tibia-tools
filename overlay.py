@@ -69,6 +69,7 @@ if sys.platform == "win32":
     _u32.FillRect.argtypes = [wintypes.HDC, ctypes.c_void_p, wintypes.HBRUSH]
     _u32.DrawTextW.argtypes = [wintypes.HDC, wintypes.LPCWSTR, ctypes.c_int, ctypes.c_void_p, wintypes.UINT]
     _u32.GetClientRect.argtypes = [wintypes.HWND, ctypes.c_void_p]
+    _u32.ClientToScreen.argtypes = [wintypes.HWND, ctypes.c_void_p]
     _u32.InvalidateRect.argtypes = [wintypes.HWND, ctypes.c_void_p, wintypes.BOOL]
     _u32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
     _u32.SetTimer.argtypes = [wintypes.HWND, ctypes.c_size_t, wintypes.UINT, ctypes.c_void_p]
@@ -122,6 +123,24 @@ class _WNDCLASS(ctypes.Structure):
 
 def janela_do_tibia():
     """Retângulo (esq, topo, dir, base) da maior janela visível do cliente do Tibia, ou None."""
+    achada = _maior_janela_tibia()
+    return achada[1] if achada else None
+
+
+def cliente_do_tibia():
+    """(x, y, largura, altura) da área do jogo (área cliente, sem a moldura) da maior janela do Tibia, ou None.
+    É o que a Captura de jogo do OBS pega: a Live no OBS posiciona tudo relativo a ela."""
+    achada = _maior_janela_tibia()
+    if not achada:
+        return None
+    origem, r = wintypes.POINT(0, 0), wintypes.RECT()
+    if not _u32.ClientToScreen(achada[0], ctypes.byref(origem)) or not _u32.GetClientRect(achada[0], ctypes.byref(r)):
+        return None
+    return origem.x, origem.y, r.right, r.bottom
+
+
+def _maior_janela_tibia():
+    """(hwnd, (esq, topo, dir, base)) da maior janela visível do cliente do Tibia, ou None."""
     achadas = []
 
     def cb(hwnd, _):
@@ -140,13 +159,13 @@ def janela_do_tibia():
                 r = wintypes.RECT()
                 _u32.GetWindowRect(hwnd, ctypes.byref(r))
                 if r.right - r.left > 200 and r.bottom - r.top > 150:
-                    achadas.append((r.left, r.top, r.right, r.bottom))
+                    achadas.append((hwnd, (r.left, r.top, r.right, r.bottom)))
         finally:
             _k32.CloseHandle(h)
         return True
 
     _u32.EnumWindows(ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(cb), 0)
-    return max(achadas, key=lambda r: (r[2] - r[0]) * (r[3] - r[1])) if achadas else None
+    return max(achadas, key=lambda a: (a[1][2] - a[1][0]) * (a[1][3] - a[1][1])) if achadas else None
 
 
 def tibia_em_foco():

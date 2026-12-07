@@ -5,6 +5,7 @@ from mirror_selector import Selection, clamp_rect, mouse_policy, handles
 from mirror_visual import frame, selection_hint
 
 WIN=sys.platform=='win32'
+VISIVEIS=[]   # recortes na tela agora (o _tick troca a lista inteira; a Live no OBS só lê)
 if WIN:
     import overlay as O
     import layered_image
@@ -316,7 +317,8 @@ class MirrorEngine:
                 if not compatible(s['model'].context,g):self._finish()
                 elif self._selection_dirty:
                     self._draw_selection(g,s['model']);self._selection_dirty=False
-        paused=[]
+        global VISIVEIS
+        paused=[];vis=[]
         for item in (self.profile or {}).get('recortes',[]):
             rid=item['id'];valid=compatible(item.get('contexto',{}),g)
             r=item['origem']
@@ -342,6 +344,8 @@ class MirrorEngine:
             pair[1].position(g['x']+dest['x']-margin,g['y']+dest['y']-margin-title,image.width,image.height)
             if pair[1].appearance is not image:
                 layered_image.mostrar(pair[1].hwnd,image);pair[1].appearance=image
+            vis.append(dict(id=rid,nome=item.get('nome',''),origem=dict(r),x=dest['x'],y=dest['y'],w=w,h=h,opacidade=item.get('opacidade',1)))
+        VISIVEIS=vis   # Live no OBS: o que aparece agora, relativo à área do jogo (o OBS recorta a própria Captura de jogo)
         state='selecionando' if self._selection and self._selection['active'] else 'aguardando_foco' if self._selection else 'sem_cliente' if not g else 'pausado' if paused else 'ativo' if visible and self.character else 'oculto'
         self._notify(dict(hwnd=self.hwnd,estado=state,motivo='Reposicionar recorte: geometria/DPI mudou' if paused else '',selecionando=bool(self._selection),recortes_pausados=paused))
     def _draw_selection(self,g,s):

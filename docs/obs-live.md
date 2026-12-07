@@ -1,0 +1,31 @@
+# Live no OBS (Mirror › 📡 Live no OBS)
+
+Mostra na live o que o app desenha por cima do Tibia: barras dos timers (UE, utamo…), avisos de texto, brilho e nome dos Mirrors, e o item de cada Mirror.
+
+## Como funciona
+
+- **Por que não capturar a tela:** o cliente do Tibia usa `WDA_MONITOR` (afinidade de exibição). Captura de monitor ou de janela mostra o jogo preto, e o item dentro do Mirror também (é uma miniatura DWM do Tibia). Só a **Captura de jogo** do OBS mostra o Tibia. Não contornar essa proteção.
+- **Camadas do app:** tudo o que o app desenha passa por `layered_image.mostrar`, que agora guarda a última imagem de cada janela em `layered_image.ULTIMAS` (a versão só muda quando a imagem muda; o alfa do piscar não).
+- **Servidor local (`obs_live.py`):** só em `127.0.0.1`, porta `versao.porta_obs` (42011 estável, 42012 Beta). `GET /obs` (página), `/obs.js`, `/obs/estado` (camadas e Mirrors relativos à área do jogo, `overlay.cliente_do_tibia`), `/obs/camada/<hwnd>.png`. `POST /obs/status` só com o cabeçalho `X-Tibia-Tudo: 1`. Recusa `Host` diferente de `127.0.0.1:<porta>`/`localhost:<porta>` (DNS rebinding). Liga pelo quadro; a preferência `obs_live` religa ao abrir o app.
+- **Página (`web/obs.html` + `web/obs.js`), dentro do OBS como Fonte de navegador:** desenha as camadas com fundo transparente. Com `#senha=` (ou `#obs=1`, WebSocket sem senha) no endereço, conecta no obs-websocket 5 (`ws://127.0.0.1:4455`; `#porta=` e `#fonte=` mudam porta e Captura de jogo) e:
+  - acha a Captura de jogo do Tibia (`game_capture` com `client.exe`) e a própria Fonte de navegador (mesmo endereço sem o `#`);
+  - ajusta a largura × altura da Fonte de navegador para a área do jogo;
+  - cria a cena **"Tibia Tudo · Mirrors"** com cópias (referências) recortadas da Captura de jogo no lugar de cada Mirror (`mirror_native.VISIVEIS`) e põe essa cena logo abaixo da página, com a mesma posição, escala e recorte (`alinhar`);
+  - esconde a cena quando o Tibia perde o foco (como na tela) e realinha a cada 3 s.
+- O `#` nunca vai para servidor nenhum; a página tira o `#` do endereço ao abrir. A senha não é salva no app.
+
+## Passos do usuário
+
+1. OBS: Ferramentas › Configurações do servidor WebSocket › Ativar; copiar a senha.
+2. App: Mirror › Live no OBS › Ligar; colar a senha; Copiar endereço.
+3. OBS: + › Navegador, colar o endereço.
+4. Copiar transformação da Captura de jogo do Tibia e colar na Fonte de navegador.
+
+## Testes
+
+`test_obs_live.py` (servidor, estado, segurança, preferência, portas) e `test_obs.cjs` (login com o exemplo oficial do protocolo, recorte, alinhamento com a cena real do usuário e a montagem num OBS de mentira).
+
+## Limites
+
+- Com "limites" (bounds) na Fonte de navegador que não deixam a página preencher a caixa, a cena dos Mirrors pode deslocar.
+- Não testado num OBS de verdade antes da primeira Beta.

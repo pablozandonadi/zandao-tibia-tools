@@ -19,7 +19,7 @@ import webview
 
 from app_paths import initialize_data, data_dir
 from single_instance import InstanceGuard
-from versao import CANAL_APP, NOME_APP, VERSAO_APP, porta_http
+from versao import CANAL_APP, NOME_APP, VERSAO_APP, porta_http, porta_obs
 
 # web/ e icon.ico: no .exe ficam dentro do pacote (sys._MEIPASS); no código-fonte, ao lado deste arquivo.
 if getattr(sys, "frozen", False):
@@ -47,6 +47,9 @@ def main():
     from web_api import API, ler_prefs, TAMANHO_NORMAL, TAMANHO_GADGET
     api = API()
     prefs = ler_prefs()
+    if prefs.get("obs_live"):   # a Live no OBS estava ligada: a Fonte de navegador do OBS volta a funcionar sozinha
+        import obs_live
+        obs_live.ligar(porta_obs(CANAL_APP))
     modo = prefs.get("modo", "normal")
     tamanho = prefs.get("tamanhos", {}).get(modo, TAMANHO_GADGET if modo == "gadget" else TAMANHO_NORMAL)
     api._modo_janela = modo

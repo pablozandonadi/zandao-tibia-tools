@@ -1,7 +1,17 @@
 """Entrega um bitmap RGBA a uma janela Win32 layered sem capturar foco."""
 import ctypes
+import itertools
 from ctypes import wintypes
 from timer_visual import bgra_premultiplicado
+
+# Última imagem entregue a cada janela: a Live no OBS (obs_live.py) mostra exatamente o que está na tela.
+ULTIMAS = {}   # hwnd -> (imagem, alfa, versão); a versão só muda quando a imagem muda (o alfa do piscar não)
+_versoes = itertools.count(1)
+
+
+def registrar(hwnd, image, alpha):
+    antes = ULTIMAS.get(hwnd)
+    ULTIMAS[hwnd] = (image, alpha, antes[2] if antes and antes[0] is image else next(_versoes))
 
 
 class BITMAPINFOHEADER(ctypes.Structure):
@@ -43,6 +53,7 @@ def mostrar(hwnd, image, alpha=255):
         blend = BLEND(0, 0, max(0,min(255,alpha)), 1)
         if not u.UpdateLayeredWindow(hwnd, None, None, ctypes.byref(size), hdc, ctypes.byref(source), 0, ctypes.byref(blend), 2):
             raise ctypes.WinError()
+        registrar(hwnd, image, max(0, min(255, alpha)))
     finally:
         if old:
             g.SelectObject(hdc, old)

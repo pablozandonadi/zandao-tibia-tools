@@ -26,6 +26,7 @@ import assistente_tibiano
 import market_conversao
 import tibiatrade_cotacao
 import mirror_core
+import obs_live
 from mirror_service import MirrorService
 import backup
 import damage_core
@@ -212,6 +213,8 @@ def ler_prefs():
             prefs["modo"] = p["modo"]
         if "radio" in p:
             prefs["radio"] = radio_brasilhits.normalize_preferences(p.get("radio"))
+        if p.get("obs_live") is True:
+            prefs["obs_live"] = True
         return prefs
 
 
@@ -385,6 +388,26 @@ class API:
 
     def mirror_selecionar(self, modo, id=""):
         return self._mirror_chamar("selecionar", modo, id)
+
+    # ================= Live no OBS (obs_live.py + web/obs.js) =================
+    def obs_estado(self):
+        import overlay
+        cliente = overlay.cliente_do_tibia() if os.name == "nt" else None
+        return {**obs_live.painel(), "endereco": f"http://127.0.0.1:{versao.porta_obs(versao.CANAL_APP)}/obs",
+                "tibia": {"w": cliente[2], "h": cliente[3]} if cliente else None}
+
+    def obs_ligar(self, ligar):
+        porta = versao.porta_obs(versao.CANAL_APP)
+        if ligar:
+            ok = obs_live.ligar(porta)
+        else:
+            obs_live.desligar()
+            ok = True
+        salvar_prefs({"obs_live": bool(ligar) and ok})
+        r = self.obs_estado()
+        if not ok:
+            r["erro"] = f"A porta {porta} está ocupada por outro programa: feche-o e tente de novo."
+        return r
 
     def radio_catalogo(self):
         return self._radio.catalog()
