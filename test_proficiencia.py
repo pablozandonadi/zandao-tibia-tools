@@ -199,10 +199,27 @@ class TestTwitch(unittest.TestCase):
         self.assertEqual(c["n"], 3)
         self.assertNotIn("m", c)
         self.assertEqual(len(c["c"]), 7)
-        self.assertEqual(c["c"][0], ["+5.00% critical extra damage", "c/c2/Weapon_Proficiency_-_General.png:32:224", -1, 1])
-        self.assertEqual(c["c"][1], ["+10% de penetração de armadura", "c/c2/Weapon_Proficiency_-_General.png:32:32", -1, 1])   # reshape
-        self.assertEqual(c["c"][2], ["+2% critical hit chance para Great Death Beam", "f/f2/Great_Death_Beam.gif:38:0", 112, 1])
+        geral = "c/c2/Weapon_Proficiency_-_General.png:32:224"
+        self.assertEqual(c["c"][0], ["+5.00% critical extra damage", geral, -1, 1, [[geral, -1, -1]], 0])
+        self.assertEqual(c["c"][1][:4], ["+10% de penetração de armadura", "c/c2/Weapon_Proficiency_-_General.png:32:32", -1, 1])   # reshape
+        self.assertEqual(c["c"][1][4][0], ["c/c2/Weapon_Proficiency_-_General.png:32:32", -1, 10])   # a opção trocada leva o rank
+        self.assertEqual(c["c"][1][4][1][2], -1)                                     # a outra opção da coluna, sem reshape
+        self.assertEqual(c["c"][2][:4], ["+2% critical hit chance para Great Death Beam", "f/f2/Great_Death_Beam.gif:38:0", 112, 1])
+        self.assertEqual(c["c"][2][4], [["f/f2/Great_Death_Beam.gif:38:0", 112, -1], [geral, -1, -1], ["", -1, -1]])   # 3 opções
+        self.assertEqual(c["c"][2][5], 0)
         self.assertEqual(c["c"][3][3], 0)                                           # nível 4 ainda não liberado
+
+    def test_opcao_escolhida_e_reshape_de_outra_opcao(self):
+        op = pf.opcao_do_wikitext("Armor Penetration", OPCAO)
+        arma = {"nome": "Soultainter", "perks": pf.perks_da_wikitext(SOULTAINTER),
+                "prof": {"nivel": 7, "maestria": True, "escolhas": [0, 1, 2],
+                         "trocas": [{"coluna": 3, "indice": 0, "opcao": "Armor Penetration", "rank": 4}]}}
+        c = pf.codigo_twitch(arma, {"icones": self.ICONES, "opcoes": [op]})
+        self.assertEqual(c["m"], 1)
+        self.assertEqual(c["c"][1][5], 1)                                           # coluna 2: a 2ª opção em uso
+        self.assertEqual(c["c"][2][0], "+3.00% damage contra Inkborn")             # coluna 3: a 3ª, sem troca
+        self.assertEqual(c["c"][2][4][0][2], 4)                                     # a 1ª opção da coluna 3 foi trocada (rank 4)
+        self.assertEqual(c["c"][2][5], 2)
         self.assertIsNone(pf.codigo_twitch({"nome": "Wand of Vortex"}, {}))         # arma sem proficiência
 
 

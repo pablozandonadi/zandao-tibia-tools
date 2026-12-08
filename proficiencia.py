@@ -167,20 +167,55 @@ def icone_curto(url):
     return f"{m.group(1)}:{m.group(2)}:{m.group(3)}" if m else ""
 
 
+def _opcoes_da_coluna(arma, c, opcoes):
+    """Todas as opções da coluna c (1..7) como estão na janela do jogo: [(tipo, aug, rank)] (rank -1 = sem reshape)
+    e o índice da escolhida. A opção trocada pelo Perk Shaping vira a nova, com o rank."""
+    prof = arma.get("prof") or {}
+    col = (arma.get("perks") or [])[c - 1] or []
+    escolhas = prof.get("escolhas") or []
+    sel = escolhas[c - 1] if c - 1 < len(escolhas) and isinstance(escolhas[c - 1], int) and 0 <= escolhas[c - 1] < len(col) else 0
+    nivel = prof.get("nivel", NIVEIS)
+    trocas = _trocas_validas(prof, opcoes, max(0, min(NIVEIS, nivel if isinstance(nivel, int) else NIVEIS)))
+    por_nome = {o["nome"]: o for o in opcoes}
+    saida = []
+    for i, o in enumerate(col):
+        chave = (c, i) if (c, i) in trocas else (c, None) if (c, None) in trocas and i == sel else None
+        if chave:
+            t = next((t for t in prof.get("trocas") or [] if isinstance(t, dict) and t.get("coluna") == c
+                      and (t.get("indice") == i or chave[1] is None)), {})
+            op = por_nome.get(t.get("opcao"), {})
+            saida.append((op.get("perk", ""), op.get("modifier", ""), max(0, min(MAX_RANK, int(t.get("rank") or 0)))))
+        else:
+            saida.append((o.get("tipo") or "", o.get("aug") or "", -1))
+    return saida, sel
+
+
 def codigo_twitch(arma, dados):
-    """Proficiência da arma para o código da Twitch: {"n": nível, "m": 1 se Maestria, "c": [[texto, ícone, selo, liberada]]}.
-    ícone = icone_curto do perk; selo = deslocamento do selo pequeno na folha (ou -1). None se a arma não tem proficiência."""
+    """Proficiência da arma para o código da Twitch: {"n": nível, "m": 1 se Maestria,
+    "c": [[texto, ícone, selo, liberada, opções, escolhida]]} (uma por coluna, como a janela do jogo).
+    texto/ícone/selo = o perk em uso; ícone = icone_curto; selo = deslocamento do selo pequeno na folha (ou -1);
+    opções = todas da coluna [[ícone, selo, rank]] (rank -1 = sem reshape); escolhida = índice da em uso.
+    None se a arma não tem proficiência."""
     if not (arma.get("perks") and arma.get("prof")):
         return None
     icones = (dados or {}).get("icones") or {}
+    opcoes = (dados or {}).get("opcoes") or []
+
+    def icone(tipo):
+        return icone_curto(icones.get("Proficiency_" + tipo, "")) if tipo else ""
+
+    def selo(aug):
+        s = icone_curto(icones.get("Proficiency_Augment_" + aug, "")) if aug else ""
+        return int(s.rsplit(":", 1)[1]) if s else -1
+
     colunas = []
-    for p in escolhidos(arma, (dados or {}).get("opcoes") or []):
+    for c, p in enumerate(escolhidos(arma, opcoes), 1):
         if not p:
             colunas.append(["", "", -1, 0])
             continue
-        selo = icone_curto(icones.get("Proficiency_Augment_" + p["aug"], "")) if p["aug"] else ""
-        colunas.append([p["texto"], icone_curto(icones.get("Proficiency_" + p["tipo"], "")) if p["tipo"] else "",
-                        int(selo.rsplit(":", 1)[1]) if selo else -1, 1 if p["livre"] else 0])
+        todas, sel = _opcoes_da_coluna(arma, c, opcoes)
+        colunas.append([p["texto"], icone(p["tipo"]), selo(p["aug"]), 1 if p["livre"] else 0,
+                        [[icone(t), selo(a), r] for t, a, r in todas], sel])
     prof = arma["prof"]
     nivel = prof.get("nivel", NIVEIS)
     saida = {"n": nivel if isinstance(nivel, int) else NIVEIS, "c": colunas}

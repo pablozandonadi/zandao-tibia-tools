@@ -168,7 +168,8 @@ class TestCodigoTwitch(unittest.TestCase):
         icones = {"Proficiency_Type_Critical_Dmg": "https://static.wikia.nocookie.net/tibia/images/c/c2/Weapon_Proficiency_-_General.png/revision/latest/window-crop/width/32/x-offset/224/y-offset/0/"}
         codigo = sets.codigo_twitch({"titulo": "MS", "itens": {"arma": arma}}, {"icones": icones, "opcoes": []})
         self.assertEqual(self._abrir(codigo)["i"]["arma"]["p"],
-                         {"n": 1, "m": 1, "c": [["+5.00% critical extra damage", "c/c2/Weapon_Proficiency_-_General.png:32:224", -1, 1]]})
+                         {"n": 1, "m": 1, "c": [["+5.00% critical extra damage", "c/c2/Weapon_Proficiency_-_General.png:32:224", -1, 1,
+                                                 [["c/c2/Weapon_Proficiency_-_General.png:32:224", -1, -1]], 0]]})
         self.assertNotIn("p", self._abrir(sets.codigo_twitch({"titulo": "MS", "itens": {"arma": arma}}))["i"]["arma"])   # sem os dados: sem "p"
 
     def test_set_sem_itens_nao_gera_codigo(self):
