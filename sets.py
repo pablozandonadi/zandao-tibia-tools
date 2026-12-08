@@ -171,12 +171,13 @@ def diferencas(a, b):
 _IMG_WIKI = re.compile(r"/tibia/images/([0-9a-f]/[0-9a-f]{2}/[^/?#]+)")
 
 
-def codigo_twitch(valor):
+def codigo_twitch(valor, prof=None):
     """"TTW1." + base64url(deflate cru do JSON compacto): o que o streamer cola na configuração da extensão.
 
     Chaves de uma letra porque a Twitch guarda no máximo 5 KB por canal. Da imagem só vai o pedaço "3/31/Nome.gif"
     (a extensão monta o endereço da TibiaWiki). Consumíveis e perks da arma não vão. "" = set sem itens.
-    A extensão (projeto twitch-tibia-overlay, js/codec.js) lê esse formato; mudou aqui, muda lá."""
+    A extensão (projeto twitch-tibia-overlay, js/codec.js) lê esse formato; mudou aqui, muda lá.
+    prof = dados da proficiência (proficiencia.carregar()): a arma leva "p" com o perk em uso de cada nível (janelinha na live)."""
     s = normalizar_set(valor) or {}
     itens = {}
     for slot, item in (s.get("itens") or {}).items():
@@ -196,6 +197,11 @@ def codigo_twitch(valor):
             c["x"] = item["attrib"]
         if item.get("tipo"):
             c["y"] = item["tipo"]
+        if slot == "arma" and prof is not None:
+            import proficiencia
+            p = proficiencia.codigo_twitch(item, prof)
+            if p:
+                c["p"] = p
         itens[slot] = c
     if not itens:
         return ""

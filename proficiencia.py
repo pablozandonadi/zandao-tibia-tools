@@ -1,5 +1,9 @@
 """Proficiência de arma (Weapon Proficiency) e Perk Shaping Options, da TibiaWiki em português (tibiawiki.com.br).
 
+Os ícones vêm da TibiaWiki em inglês (Fandom): as imagens do tibiawiki.com.br ficaram atrás da tela "Just a moment"
+da Cloudflare e não carregam nem no navegador. O nome do ícone de lá ("Type_Skill_Axe") vira o da Fandom ("Axe Skill
+Bonus") por regra, e a Fandom devolve o recorte pronto de cada ícone (folha de sprites, endereço "window-crop").
+
 - Cada arma tem 7 níveis (colunas) de perks, com 1 a 3 opções por coluna: o jogador usa UMA por coluna (a 1ª é o padrão).
 - Perk Shaping (Summer Update 2026): troca o perk de uma coluna por uma das ~184 opções, com rank de 0 a 10.
   Troca 1 exige ao menos 1 nível de proficiência; a Troca 2 exige Maestria. Valor no rank r = reta entre o rank 0 e o rank 10.
@@ -24,9 +28,10 @@ BASE_DIR = data_dir()
 
 CACHE_PATH = os.path.join(BASE_DIR, "cache_proficiencia.json")
 VALIDADE = 30 * 86400
-VERSAO_CACHE = 2   # 2: perks com "aug", opções com "modifier" e os endereços dos ícones
+VERSAO_CACHE = 3   # 2: perks com "aug", opções com "modifier" e os endereços dos ícones; 3: ícones da Fandom
 WIKI = "https://www.tibiawiki.com.br/api.php"
 HEADERS = {"User-Agent": "ZandaoTibiaTools/1.0 (+desktop app)"}
+WIKI_EN = "https://tibia.fandom.com/api.php"
 NIVEIS = 7
 MAX_RANK = 10
 _PERK = re.compile(r"\{\{Weapon Perk\|([^|{}]*)\|([^|{}]*)\|(.*?)\}\}", re.S)
@@ -105,24 +110,39 @@ def _trocas_validas(prof, opcoes, nivel):
     return saida
 
 
-def efeitos(arma, opcoes=()):
-    """Perks ativos da arma: {"lista": [{"rotulo", "valor", "unidade"}]} com os iguais somados.
-    Usa o nível (padrão 7), a opção escolhida em cada coluna (padrão: a primeira) e as trocas do Perk Shaping."""
+def escolhidos(arma, opcoes=()):
+    """O perk em uso em cada coluna da arma: [{"texto", "tipo", "aug", "livre"}] (uma por coluna; livre = nível já liberado).
+    Usa a opção escolhida (padrão: a primeira) e as trocas do Perk Shaping (a opção trocada vira a nova)."""
     prof = arma.get("prof") or {}
     colunas = arma.get("perks") or []
     nivel = prof.get("nivel", NIVEIS)
     nivel = max(0, min(NIVEIS, nivel if isinstance(nivel, int) else NIVEIS))
     escolhas = prof.get("escolhas") or []
     trocas = _trocas_validas(prof, opcoes, nivel)
-    textos = []
-    for c in range(1, min(nivel, len(colunas)) + 1):
-        if not colunas[c - 1]:
+    por_nome = {o["nome"]: o for o in opcoes}
+    saida = []
+    for c in range(1, len(colunas) + 1):
+        col = colunas[c - 1]
+        if not col:
+            saida.append(None)
             continue
-        i = escolhas[c - 1] if c - 1 < len(escolhas) and isinstance(escolhas[c - 1], int) and 0 <= escolhas[c - 1] < len(colunas[c - 1]) else 0
-        if (c, i) in trocas or (c, None) in trocas:          # a opção em uso foi trocada pelo reshape
-            textos.append(trocas[(c, i)] if (c, i) in trocas else trocas[(c, None)])
-        else:
-            textos.append(colunas[c - 1][i]["texto"])
+        i = escolhas[c - 1] if c - 1 < len(escolhas) and isinstance(escolhas[c - 1], int) and 0 <= escolhas[c - 1] < len(col) else 0
+        o = col[i]
+        perk = {"texto": o["texto"], "tipo": o.get("tipo", ""), "aug": o.get("aug", ""), "livre": c <= nivel}
+        chave = (c, i) if (c, i) in trocas else (c, None) if (c, None) in trocas else None
+        if chave:                                            # a opção em uso foi trocada pelo reshape
+            t = next((t for t in prof.get("trocas") or [] if isinstance(t, dict) and t.get("coluna") == c
+                      and (t.get("indice") == i or chave[1] is None)), {})
+            op = por_nome.get(t.get("opcao"), {})
+            perk = {"texto": trocas[chave], "tipo": op.get("perk", ""), "aug": op.get("modifier", ""), "livre": True}
+        saida.append(perk)
+    return saida
+
+
+def efeitos(arma, opcoes=()):
+    """Perks ativos da arma: {"lista": [{"rotulo", "valor", "unidade"}]} com os iguais somados.
+    Usa o nível (padrão 7), a opção escolhida em cada coluna (padrão: a primeira) e as trocas do Perk Shaping."""
+    textos = [p["texto"] for p in escolhidos(arma, opcoes) if p and p["livre"]]
     soma, sem_numero = {}, []
     for t in textos:
         vr = valor_e_rotulo(t)
@@ -133,6 +153,40 @@ def efeitos(arma, opcoes=()):
         elif t not in sem_numero:
             sem_numero.append(t)       # perk só em texto (sem número para somar)
     return {"lista": [{"rotulo": r, "valor": round(v, 4), "unidade": u} for (r, u), v in soma.items()], "textos": sem_numero}
+
+
+# ---------------------------------------------------------------------------
+# código para a extensão da Twitch (a janelinha da proficiência na live)
+# ---------------------------------------------------------------------------
+_RECORTE = re.compile(r"/tibia/images/([0-9a-f]/[0-9a-f]{2}/[^/?#]+)/revision/latest/window-crop/width/(\d+)/x-offset/(\d+)/")
+
+
+def icone_curto(url):
+    """Recorte da Fandom -> "c/c2/Arquivo.png:32:224" (arquivo, lado, deslocamento); "" se não for um recorte."""
+    m = _RECORTE.search(url or "")
+    return f"{m.group(1)}:{m.group(2)}:{m.group(3)}" if m else ""
+
+
+def codigo_twitch(arma, dados):
+    """Proficiência da arma para o código da Twitch: {"n": nível, "m": 1 se Maestria, "c": [[texto, ícone, selo, liberada]]}.
+    ícone = icone_curto do perk; selo = deslocamento do selo pequeno na folha (ou -1). None se a arma não tem proficiência."""
+    if not (arma.get("perks") and arma.get("prof")):
+        return None
+    icones = (dados or {}).get("icones") or {}
+    colunas = []
+    for p in escolhidos(arma, (dados or {}).get("opcoes") or []):
+        if not p:
+            colunas.append(["", "", -1, 0])
+            continue
+        selo = icone_curto(icones.get("Proficiency_Augment_" + p["aug"], "")) if p["aug"] else ""
+        colunas.append([p["texto"], icone_curto(icones.get("Proficiency_" + p["tipo"], "")) if p["tipo"] else "",
+                        int(selo.rsplit(":", 1)[1]) if selo else -1, 1 if p["livre"] else 0])
+    prof = arma["prof"]
+    nivel = prof.get("nivel", NIVEIS)
+    saida = {"n": nivel if isinstance(nivel, int) else NIVEIS, "c": colunas}
+    if prof.get("maestria"):
+        saida["m"] = 1
+    return saida
 
 
 # ---------------------------------------------------------------------------
@@ -179,16 +233,101 @@ def nomes_de_icones(armas, opcoes):
     return nomes
 
 
+# nome do ícone no tibiawiki.com.br -> "skill_image" da Fandom (Template:Weapon Proficiency Button)
+_ICONE_FIXO = {
+    "Type_Alpha_Dmg": "Alpha Strike Extra Damage", "Type_Armor_Penetration": "Armor Penetration", "Type_Attack": "Attack Damage",
+    "Type_Auto_Atk_Critical_Chance": "Auto-Attack Critical Hit Chance", "Type_Auto_Atk_Critical_Dmg": "Auto-Attack Critical Extra Damage",
+    "Type_Critical_Chance": "Critical Hit Chance", "Type_Critical_Dmg": "Critical Extra Damage", "Type_Defence": "Defence",
+    "Type_Life_Leech": "Life Leech", "Type_Life_On_Hit": "Life Gain on Hit", "Type_Life_On_Kill": "Life Gain on Kill",
+    "Type_Mana_Leech": "Mana Leech", "Type_Mana_On_Hit": "Mana Gain on Hit", "Type_Mana_On_Kill": "Mana Gain on Kill",
+    "Type_Omega_Dmg": "Omega Strike Extra Damage", "Type_Perfect_Shot_Damage": "Perfect Shot Damage", "Type_Powerful_Foe_Bonus": "Powerful Foe Bonus",
+    "Type_Range": "Attack Range", "Type_Range_Hit_Chance": "Ranged Hit Chance", "Type_Rune_Critical_Chance": "Rune Critical Hit Chance",
+    "Type_Rune_Critical_Dmg": "Rune Critical Extra Damage", "Type_Shield_Mod": "Weapon Shield Mod",
+    # a Fandom não tem estes dois: usa o da mesma habilidade no auto-ataque
+    "Type_Perc_Spell_Dmg_Highest_Combat": "Highest Skill Extra Damage Auto-Attack", "Type_Perc_Spell_Heal_Highest_Combat": "Highest Skill Extra Damage Auto-Attack",
+}
+_ICONE_PADRAO = (   # prefixo -> modelo; o resto do nome entra no {} ("Death", "Extra Dimensional", "Shielding"...)
+    ("Type_Bestiary_Dmg_", "Extra Damage Against {}"), ("Type_Element_Critical_Chance_", "{} Critical Hit Chance"),
+    ("Type_Element_Critical_Dmg_", "{} Critical Extra Damage"), ("Type_Element_Pierce_", "{} Pierce"), ("Type_Homing_Missile_", "{} Homing Missile"),
+    ("Type_Magic_Boost_", "{} Magic Level"), ("Type_Perc_Auto_Atk_", "{} Extra Damage Auto-Attack"), ("Type_Perc_Spell_Dmg_", "{} Extra Damage Spell"),
+    ("Type_Perc_Spell_Heal_", "{} Percentage Spell Healing"), ("Type_Skill_", "{} Skill Bonus"),
+)
+_HABILIDADE_EN = {"Shield": "Shielding", "Highest_Combat": "Highest Skill"}
+_SELO_EN = {"Cooldown": "Cooldown Reduction Perk Icon", "Critical_Chance": "Extra Critical Perk Icon", "Critical_Dmg": "Extra Critical Perk Icon",
+            "Damage": "Spell Damage Perk Icon", "Healing": "Spell Damage Perk Icon", "Life_Leech": "Life Leech Perk Icon", "Mana_Leech": "Mana Perk Icon"}
+_BASE_EN = "Critical Extra Damage"   # ícone qualquer, só para a Fandom desenhar a moldura e o selo pedidos
+
+
+def nome_fandom(tipo):
+    """"Type_Skill_Axe" -> "Axe Skill Bonus"; "Spell_Energy_Beam" -> "Energy Beam.gif"; None se não conhece."""
+    if tipo.startswith("Spell_"):
+        return tipo[len("Spell_"):].replace("_", " ") + ".gif"
+    if tipo in _ICONE_FIXO:
+        return _ICONE_FIXO[tipo]
+    for prefixo, modelo in _ICONE_PADRAO:
+        if tipo.startswith(prefixo):
+            resto = tipo[len(prefixo):]
+            return modelo.format(_HABILIDADE_EN.get(resto, resto.replace("_", " ")))
+    return None
+
+
+_MARCA = re.compile(r"@@(\d+)@@")
+_SRC = re.compile(r'<img src="([^"]+)"')
+_SRC_PRINCIPAL = re.compile(r'class="img(?:32|38)"><img src="([^"]+)"')
+
+
+def extrair_icones(html):
+    """HTML da Fandom com os botões separados por @@n@@ -> {n: {"borda", "selo", "icone"}} (endereços das imagens)."""
+    partes = _MARCA.split(html)
+    saida = {}
+    for i in range(1, len(partes) - 1, 2):
+        trecho = partes[i + 1]
+        achados = {}
+        for src in _SRC.findall(trecho):
+            src = src.replace("&amp;", "&")
+            if "Border_Active" in src:
+                achados["borda"] = src
+            elif "Skillwheel_Small_Perk_Icons" in src:
+                achados["selo"] = src
+        m = _SRC_PRINCIPAL.search(trecho)
+        if m:
+            achados["icone"] = m.group(1).replace("&amp;", "&")
+        saida[int(partes[i])] = achados
+    return saida
+
+
+def _renderizar(botoes):
+    """[wikitext de um botão] -> extrair_icones do HTML que a Fandom devolve (lotes de 60, por POST)."""
+    saida = {}
+    for ini in range(0, len(botoes), 60):
+        texto = "".join(f"@@{ini + k}@@{b}" for k, b in enumerate(botoes[ini:ini + 60])) + f"@@{ini + 60}@@"
+        dados = urllib.parse.urlencode({"action": "parse", "text": texto, "contentmodel": "wikitext", "prop": "text",
+                                        "disablelimitreport": 1, "format": "json"}).encode()
+        with urllib.request.urlopen(urllib.request.Request(WIKI_EN, data=dados, headers=HEADERS), timeout=60) as r:
+            saida.update(extrair_icones(json.load(r)["parse"]["text"]["*"]))
+    return saida
+
+
 def _icones(nomes):
-    """nome -> endereço do ícone na wiki (lotes de 50)."""
+    """nome ("Proficiency_Type_Skill_Axe", "Proficiency_Augment_Cooldown", "Proficiency_Border") -> endereço do ícone na Fandom."""
+    pedidos = []   # (nome, wikitext do botão, o que pegar do botão desenhado)
+    for nome in sorted(nomes):
+        if nome == "Proficiency_Border":
+            pedidos.append((nome, "{{Weapon Proficiency Button|skill_image=%s|icon=|text=}}" % _BASE_EN, "borda"))
+        elif nome.startswith("Proficiency_Augment_"):
+            selo = _SELO_EN.get(nome[len("Proficiency_Augment_"):])
+            if selo:
+                pedidos.append((nome, "{{Weapon Proficiency Button|skill_image=%s|icon=%s|text=}}" % (_BASE_EN, selo), "selo"))
+        elif nome.startswith("Proficiency_"):
+            skill = nome_fandom(nome[len("Proficiency_"):])
+            if skill:
+                pedidos.append((nome, "{{Weapon Proficiency Button|skill_image=%s|icon=|text=}}" % skill, "icone"))
+    desenhados = _renderizar([b for _, b, _ in pedidos])
     urls = {}
-    nomes = sorted(nomes)
-    for i in range(0, len(nomes), 50):
-        r = _get({"action": "query", "prop": "imageinfo", "iiprop": "url", "titles": "|".join(f"Arquivo:{n}.gif" for n in nomes[i:i + 50])})
-        for p in r["query"]["pages"].values():
-            info = (p.get("imageinfo") or [{}])[0]
-            if info.get("url"):
-                urls[p["title"][len("Arquivo:"):-len(".gif")].replace(" ", "_")] = info["url"]
+    for k, (nome, _, parte) in enumerate(pedidos):
+        url = desenhados.get(k, {}).get(parte)
+        if url:
+            urls[nome] = url
     return urls
 
 
