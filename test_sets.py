@@ -163,6 +163,14 @@ class TestCodigoTwitch(unittest.TestCase):
                   "arma": {"n": "Wand of Defiance", "b": ["Powerful Void"]}},
         })
 
+    def test_arma_leva_a_proficiencia(self):
+        arma = {**VARINHA, "perks": [[{"tipo": "Type_Critical_Dmg", "texto": "+5.00% critical extra damage"}]], "prof": {"nivel": 1, "maestria": True}}
+        icones = {"Proficiency_Type_Critical_Dmg": "https://static.wikia.nocookie.net/tibia/images/c/c2/Weapon_Proficiency_-_General.png/revision/latest/window-crop/width/32/x-offset/224/y-offset/0/"}
+        codigo = sets.codigo_twitch({"titulo": "MS", "itens": {"arma": arma}}, {"icones": icones, "opcoes": []})
+        self.assertEqual(self._abrir(codigo)["i"]["arma"]["p"],
+                         {"n": 1, "m": 1, "c": [["+5.00% critical extra damage", "c/c2/Weapon_Proficiency_-_General.png:32:224", -1, 1]]})
+        self.assertNotIn("p", self._abrir(sets.codigo_twitch({"titulo": "MS", "itens": {"arma": arma}}))["i"]["arma"])   # sem os dados: sem "p"
+
     def test_set_sem_itens_nao_gera_codigo(self):
         self.assertEqual(sets.codigo_twitch(None), "")
         self.assertEqual(sets.codigo_twitch({"titulo": "Só poções", "consumiveis": ["Mana Potion"]}), "")

@@ -1137,7 +1137,7 @@ class API:
 
     def set_copiar_twitch(self, id_):
         """Copia o código do set para colar na configuração da extensão da Twitch (hover dos itens na live)."""
-        codigo = sets.codigo_twitch(sets.obter(id_))
+        codigo = sets.codigo_twitch(sets.obter(id_), proficiencia.carregar())
         if not codigo:
             return {"ok": False, "erro": "Esse set não tem itens para mandar para a Twitch."}
         try:

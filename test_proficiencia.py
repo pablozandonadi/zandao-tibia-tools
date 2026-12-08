@@ -76,6 +76,31 @@ class TestIcones(unittest.TestCase):
         self.assertIn("Proficiency_Spell_Death_Echo", nomes)           # ícone da opção do Perk Shaping
         self.assertIn("Proficiency_Augment_Life_Leech", nomes)
 
+    def test_nome_na_fandom(self):
+        # as imagens do tibiawiki.com.br não carregam (Cloudflare): os ícones vêm da Fandom, com o nome traduzido por regra
+        self.assertEqual(pf.nome_fandom("Type_Skill_Axe"), "Axe Skill Bonus")
+        self.assertEqual(pf.nome_fandom("Type_Skill_Shield"), "Shielding Skill Bonus")
+        self.assertEqual(pf.nome_fandom("Type_Element_Critical_Dmg_Death"), "Death Critical Extra Damage")
+        self.assertEqual(pf.nome_fandom("Type_Bestiary_Dmg_Extra_Dimensional"), "Extra Damage Against Extra Dimensional")
+        self.assertEqual(pf.nome_fandom("Type_Perc_Auto_Atk_Highest_Combat"), "Highest Skill Extra Damage Auto-Attack")
+        self.assertEqual(pf.nome_fandom("Type_Magic_Boost_Death"), "Death Magic Level")
+        self.assertEqual(pf.nome_fandom("Type_Range"), "Attack Range")
+        self.assertEqual(pf.nome_fandom("Spell_Apprentice's_Strike"), "Apprentice's Strike.gif")
+        self.assertIsNone(pf.nome_fandom("Type_Desconhecido"))
+
+    def test_extrai_os_enderecos_do_botao_desenhado(self):
+        borda = "https://static.wikia.nocookie.net/tibia/images/2/25/Weapon_Proficiency_Border_Active.png/revision/latest?cb=1&amp;path-prefix=en"
+        selo = "https://static.wikia.nocookie.net/tibia/images/1/10/Skillwheel_Small_Perk_Icons.png/revision/latest/window-crop/width/16/x-offset/112?cb=2&amp;format=original"
+        icone = "https://static.wikia.nocookie.net/tibia/images/f/f2/Great_Death_Beam.gif/revision/latest/window-crop/width/38?cb=3&amp;format=original"
+        html = (f'<p>@@0@@</p><div><div class="weapon_proficiency_icon"><div><img src="{selo}" alt="" /></div><div><img src="{borda}" alt="" /></div>'
+                f'<div class="img38"><img src="{icone}" alt="" /></div></div></div><p>@@1@@</p><div><div></div><div><img src="{borda}" /></div>'
+                '<div class="img32"></div></div><p>@@2@@</p>')
+        r = pf.extrair_icones(html)
+        self.assertEqual(r[0]["icone"], icone.replace("&amp;", "&"))
+        self.assertEqual(r[0]["selo"], selo.replace("&amp;", "&"))
+        self.assertEqual(r[0]["borda"], borda.replace("&amp;", "&"))
+        self.assertNotIn("icone", r[1])                                    # nome que a Fandom não conhece: sem ícone
+
 
 class TestCache(unittest.TestCase):
     def test_cache_com_icones_e_versao(self):
@@ -152,6 +177,33 @@ class TestEfeitos(unittest.TestCase):
         self.assertEqual(nivel0, [])                                                 # troca exige ao menos 1 nível
         fora = self._soma({"nivel": 1, "trocas": [t1]}, [op])["lista"]               # coluna 2 ainda não liberada
         self.assertEqual({x["rotulo"] for x in fora}, {"critical extra damage"})
+
+
+class TestTwitch(unittest.TestCase):
+    ICONES = {
+        "Proficiency_Type_Critical_Dmg": "https://static.wikia.nocookie.net/tibia/images/c/c2/Weapon_Proficiency_-_General.png/revision/latest/window-crop/width/32/x-offset/224/y-offset/0/window-width/32/window-height/32?cb=1&path-prefix=en&format=original",
+        "Proficiency_Spell_Great_Death_Beam": "https://static.wikia.nocookie.net/tibia/images/f/f2/Great_Death_Beam.gif/revision/latest/window-crop/width/38/x-offset/0/y-offset/0/window-width/38/window-height/38?cb=2",
+        "Proficiency_Augment_Critical_Chance": "https://static.wikia.nocookie.net/tibia/images/1/10/Skillwheel_Small_Perk_Icons.png/revision/latest/window-crop/width/16/x-offset/112/y-offset/0/window-width/16/window-height/16?cb=3",
+        "Proficiency_Type_Armor_Penetration": "https://static.wikia.nocookie.net/tibia/images/c/c2/Weapon_Proficiency_-_General.png/revision/latest/window-crop/width/32/x-offset/32/y-offset/0/window-width/32/window-height/32",
+    }
+
+    def test_icone_curto(self):
+        self.assertEqual(pf.icone_curto(self.ICONES["Proficiency_Type_Critical_Dmg"]), "c/c2/Weapon_Proficiency_-_General.png:32:224")
+        self.assertEqual(pf.icone_curto("https://x/y.gif"), "")
+
+    def test_perk_em_uso_de_cada_coluna_com_icone(self):
+        op = pf.opcao_do_wikitext("Armor Penetration", OPCAO)
+        arma = {"nome": "Soultainter", "perks": pf.perks_da_wikitext(SOULTAINTER),
+                "prof": {"nivel": 3, "escolhas": [0, 0, 0], "trocas": [{"coluna": 2, "indice": 0, "opcao": "Armor Penetration", "rank": 10}]}}
+        c = pf.codigo_twitch(arma, {"icones": self.ICONES, "opcoes": [op]})
+        self.assertEqual(c["n"], 3)
+        self.assertNotIn("m", c)
+        self.assertEqual(len(c["c"]), 7)
+        self.assertEqual(c["c"][0], ["+5.00% critical extra damage", "c/c2/Weapon_Proficiency_-_General.png:32:224", -1, 1])
+        self.assertEqual(c["c"][1], ["+10% de penetração de armadura", "c/c2/Weapon_Proficiency_-_General.png:32:32", -1, 1])   # reshape
+        self.assertEqual(c["c"][2], ["+2% critical hit chance para Great Death Beam", "f/f2/Great_Death_Beam.gif:38:0", 112, 1])
+        self.assertEqual(c["c"][3][3], 0)                                           # nível 4 ainda não liberado
+        self.assertIsNone(pf.codigo_twitch({"nome": "Wand of Vortex"}, {}))         # arma sem proficiência
 
 
 if __name__ == "__main__":
