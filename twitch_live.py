@@ -17,7 +17,7 @@ import webbrowser
 from app_paths import data_dir
 
 FUNCAO = "https://djuqwcwkhgpytxphcuuw.supabase.co/functions/v1/twitch"
-APP_ID = ""  # client id do app "Tibia Tudo Live" na Twitch (cliente público: não tem segredo)
+APP_ID = "frtigmjmtber9vemu92s0qtvn0sbf1"  # client id do app "Tibia Tudo Live" na Twitch (cliente público: não tem segredo)
 TWITCH_ID = "https://id.twitch.tv/oauth2/"
 ARQUIVO = os.path.join(data_dir(), "twitch_live.json")
 PREFIXO = "TTL1."
