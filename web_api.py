@@ -1135,6 +1135,16 @@ class API:
     def set_remover(self, id_):
         return sets.remover(id_)
 
+    def set_copiar_twitch(self, id_):
+        """Copia o código do set para colar na configuração da extensão da Twitch (hover dos itens na live)."""
+        codigo = sets.codigo_twitch(sets.obter(id_))
+        if not codigo:
+            return {"ok": False, "erro": "Esse set não tem itens para mandar para a Twitch."}
+        try:
+            return {"ok": bool(copiar_para_clipboard(codigo))}
+        except Exception:
+            return {"ok": False, "erro": "Não consegui copiar o código."}
+
     def set_tabelas(self):
         """Slots e embuimentos que o editor de sets oferece."""
         try:

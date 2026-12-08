@@ -8,11 +8,14 @@ item + consumíveis) em Configurações e escolhe qual usou em cada hunt.
   {} = sem set; sem o campo = não informado (hunts antigas).
 """
 
+import base64
 import json
 import os
+import re
 import sys
 import threading
 import uuid
+import zlib
 
 import itens_set
 
@@ -160,6 +163,46 @@ def diferencas(a, b):
     if sorted(c["nome"] for c in a.get("consumiveis") or []) != sorted(c["nome"] for c in b.get("consumiveis") or []):
         saida.append("Consumíveis")
     return saida
+
+
+# ---------------------------------------------------------------------------
+# código para a extensão da Twitch (hover nos itens da live)
+# ---------------------------------------------------------------------------
+_IMG_WIKI = re.compile(r"/tibia/images/([0-9a-f]/[0-9a-f]{2}/[^/?#]+)")
+
+
+def codigo_twitch(valor):
+    """"TTW1." + base64url(deflate cru do JSON compacto): o que o streamer cola na configuração da extensão.
+
+    Chaves de uma letra porque a Twitch guarda no máximo 5 KB por canal. Da imagem só vai o pedaço "3/31/Nome.gif"
+    (a extensão monta o endereço da TibiaWiki). Consumíveis e perks da arma não vão. "" = set sem itens.
+    A extensão (projeto twitch-tibia-overlay, js/codec.js) lê esse formato; mudou aqui, muda lá."""
+    s = normalizar_set(valor) or {}
+    itens = {}
+    for slot, item in (s.get("itens") or {}).items():
+        c = {"n": item["nome"]}
+        m = _IMG_WIKI.search(item.get("imagem") or "")
+        if m:
+            c["g"] = m.group(1)
+        if item.get("imbues"):
+            c["b"] = list(item["imbues"])
+        for curta, longa in (("a", "armor"), ("d", "defense"), ("k", "attack")):
+            if item.get(longa):
+                c[curta] = item[longa]
+        for curta, longa in (("e", "atk_elem"), ("r", "resist")):
+            if item.get(longa):
+                c[curta] = dict(item[longa])
+        if item.get("attrib"):
+            c["x"] = item["attrib"]
+        if item.get("tipo"):
+            c["y"] = item["tipo"]
+        itens[slot] = c
+    if not itens:
+        return ""
+    compacto = {"t": s.get("titulo") or "Set", "i": itens, **({"v": s["voc"]} if s.get("voc") else {})}
+    comp = zlib.compressobj(9, zlib.DEFLATED, -15)   # -15 = deflate cru, o "deflate-raw" do navegador
+    dados = comp.compress(json.dumps(compacto, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + comp.flush()
+    return "TTW1." + base64.urlsafe_b64encode(dados).decode("ascii").rstrip("=")
 
 
 # ---------------------------------------------------------------------------

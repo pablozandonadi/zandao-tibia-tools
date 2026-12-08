@@ -144,5 +144,29 @@ class TestDiferencas(unittest.TestCase):
         self.assertEqual(sets.diferencas({}, {}), [])
 
 
+class TestCodigoTwitch(unittest.TestCase):
+    @staticmethod
+    def _abrir(codigo):
+        import base64, json, zlib
+        dados = codigo[len("TTW1."):]
+        return json.loads(zlib.decompress(base64.urlsafe_b64decode(dados + "=" * (-len(dados) % 4)), -15))
+
+    def test_codigo_compacto_que_a_extensao_le(self):
+        toga = {"nome": "Toga Mortis", "imbue": 1, "imbues": ["Powerful Void"], "armor": 16, "attrib": "magic level +4", "resist": {"death": 6},
+                "imagem": "https://static.wikia.nocookie.net/tibia/images/4/4a/Toga_Mortis.gif/revision/latest?cb=20190701193851&path-prefix=en"}
+        codigo = sets.codigo_twitch({"id": "x", "titulo": "MS", "voc": "sorcerer", "itens": {"armadura": toga, "arma": VARINHA},
+                                     "consumiveis": ["Mana Potion"]})
+        self.assertTrue(codigo.startswith("TTW1."))
+        self.assertEqual(self._abrir(codigo), {
+            "t": "MS", "v": "sorcerer",
+            "i": {"armadura": {"n": "Toga Mortis", "g": "4/4a/Toga_Mortis.gif", "b": ["Powerful Void"], "a": 16, "r": {"death": 6}, "x": "magic level +4"},
+                  "arma": {"n": "Wand of Defiance", "b": ["Powerful Void"]}},
+        })
+
+    def test_set_sem_itens_nao_gera_codigo(self):
+        self.assertEqual(sets.codigo_twitch(None), "")
+        self.assertEqual(sets.codigo_twitch({"titulo": "Só poções", "consumiveis": ["Mana Potion"]}), "")
+
+
 if __name__ == "__main__":
     unittest.main()
