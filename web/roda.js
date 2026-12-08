@@ -20,7 +20,8 @@ function pontosDoW26(codigo) {
     return { vocacao: voc, pontos };
   } catch (e) { return null; }
 }
-const linkRoda = (codigo) => RODA_URL_OFICIAL + encodeURIComponent(codigo);
+const semGraus = (codigo) => String(codigo || '').replace(/~G[0-3]+$/, '');   // o final "~G…" (graus das gemas) só o app entende
+const linkRoda = (codigo) => RODA_URL_OFICIAL + encodeURIComponent(semGraus(codigo));
 
 const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><style>
   html, body { margin: 0; background: #14171c; color: #e8e4d9; font: 13px/1.45 Arial, Helvetica, sans-serif; }
@@ -50,10 +51,16 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
   .VesselContainer.Locked { opacity: .5; }
   .VesselModsDisplay { display: flex; gap: 2px; }
   .ModIcon { background-repeat: no-repeat; }
+  .VesselModsDisplay .ModIcon { position: relative; }
+  /* grau de cada mod (I a IV) no canto do ícone, na caixa dos vessels */
+  .GrauSelo { position: absolute; right: -3px; bottom: -4px; font: bold 9px/1 Arial, sans-serif; color: #ffd36b; pointer-events: none;
+    text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 2px #000; }
   .GemModsWrapper { display: grid; gap: 4px; }
-  .GemDropdownWrapper select { width: 100%; }
+  .GemDropdownWrapper { display: flex; gap: 4px; }
+  .GemDropdownWrapper select.GemDropdown { flex: 1; min-width: 0; width: 100%; }
+  .GemDropdownWrapper select.GrauMod { flex: none; width: auto; }
   .ModEffectWrapper { display: flex; gap: 6px; align-items: center; min-height: 18px; margin-bottom: 4px; }
-  .ModGrades img { height: 12px; margin-right: 2px; }
+  .ModGrades { display: none; }   /* o planner mostra sempre grau IV; o grau de verdade fica no seletor e no selo de cada mod */
   /* ícones recortados de uma folha: o planner define o tamanho e desloca a imagem; o recorte (overflow) vem do CSS do site */
   #wod-selection-box [id$="-icon"], #wod-information-box [id$="-icon"] { overflow: hidden; flex: none; }
   #wod-selection-box [id$="-icon"] img, #wod-information-box [id$="-icon"] img { max-width: none; display: block; }
@@ -139,7 +146,9 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
   function montarPainel(p, comSelecao) {
     var perk = function (k, t) { return '<div id="' + p + '-' + k + '-wrapper" class="PerkWrapper"><div id="' + p + '-' + k + '-header" class="Bold">' + t + '</div><div id="' + p + '-' + k + '-value" class="SkillValue"></div></div>'; };
     var mod = function (n) {
-      return '<div class="GemDropdownWrapper">' + (comSelecao ? '<select name="' + p + '-gem-mod' + n + '-dropdown" class="GemDropdown"></select>' : '') + '</div>'
+      var grauMod = '<select class="GrauMod hide" data-mod="' + (n - 1) + '" title="Grau deste mod (Fragment Workshop)">'
+        + ROMANOS.map(function (r, g) { return '<option value="' + g + '">Grau ' + r + '</option>'; }).join('') + '</select>';
+      return '<div class="GemDropdownWrapper">' + (comSelecao ? '<select name="' + p + '-gem-mod' + n + '-dropdown" class="GemDropdown"></select>' + grauMod : '') + '</div>'
         + '<div class="ModEffectWrapper"><div class="ModEffectIconWrapper"><div id="' + p + '-gem-mod' + n + '-icon"></div></div><div id="' + p + '-gem-mod' + n + '" class="ModEffectValue"></div></div>';
     };
     var grau = function (n) { return '<img id="' + p + '-gem-modgrades-' + n + '" class="hide" src="https://static.tibia.com/images/community/wheelofdestiny/icon_modgrade4.png">'; };
@@ -158,6 +167,192 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
   function avisar(o) { parent.postMessage(Object.assign({ fonte: 'roda' }, o), '*'); }
   window.onerror = function (m) { avisar({ tipo: 'erro', msg: String(m) }); };
   function injetar(texto) { var s = document.createElement('script'); s.text = texto; document.head.appendChild(s); }
+
+  // ---------- graus das gemas: o planner do tibia.com calcula todo mod no grau IV; aqui cada mod tem o grau de verdade ----------
+  // GRAUS[vessel] = [grau do mod 1, do mod 2, do supremo] (0 = I ... 3 = IV; o vessel é a posição dele, 0 a 7). O motor do planner
+  // continua dando os números do grau IV e eles são refeitos pela tabela de graus que vem no próprio strings.json
+  // (BasicModConfig e SupremeModInfos[].EffectInfo). O código ganha "~G" + 3 dígitos por vessel quando algum grau não é IV:
+  // o planner e o app aceitam o "~", e é a troca do código que faz o planner refazer o resumo.
+  var STR = null, GRAUS = {}, VESSELS = [], VESSEL_SEL = null, VESSEL_SOB = null, ROMANOS = ['I', 'II', 'III', 'IV'], VOC = 'knight';
+  function grauDe(i, n) { var g = GRAUS[i]; return g && g[n] >= 0 && g[n] <= 3 ? g[n] : 3; }
+  function numeroDe(t) { var m = String(t == null ? '' : t).match(/[+-]?[0-9]+(?:[.][0-9]+)?/); return m ? parseFloat(m[0]) : null; }
+  function momentumDe(t) { var m = String(t == null ? '' : t).match(/([+-]?[0-9]+(?:[.][0-9]+)?)% Momentum/); return m ? parseFloat(m[1]) : 0; }
+  function arred(x) { return Math.round(x * 10000) / 10000; }
+  function vetor(l) { return { size: function () { return l.length; }, get: function (i) { return l[i]; }, delete: function () {} }; }
+  function listaDe(v) { var l = []; if (v && v.size) for (var i = 0; i < v.size(); i++) l.push(v.get(i)); return l; }
+  // "K…~G300" -> {base: "K…", graus: {0: [3, 0, 0]}}
+  function separarGraus(codigo) {
+    var m = /^(.*)~G([0-3]+)$/.exec(codigo || '');
+    if (!m) return { base: codigo, graus: {} };
+    var g = {};
+    for (var i = 0; i * 3 < m[2].length; i++) g[i] = [0, 1, 2].map(function (n) { var c = m[2].charAt(i * 3 + n); return c === '' ? 3 : +c; });
+    return { base: m[1], graus: g };
+  }
+  // o final do código com os graus (só dos mods que existem; tudo IV = sem final)
+  function sufixoGraus(vessels) {
+    var s = vessels.map(function (b, i) {
+      return [b.keyBasicMod1, b.keyBasicMod2, b.keySupremeMod].map(function (k, n) { return k >= 0 ? grauDe(i, n) : 3; }).join('');
+    }).join('').replace(/(333)+$/, '');
+    return s ? '~G' + s : '';
+  }
+  // quanto o efeito vale no grau g, em relação ao grau IV (o motor só sabe o IV)
+  function razaoBasico(voc, chave, efeito, g) {
+    var e = ((STR && STR.BasicModConfig[String(chave)]) || []).filter(function (x) { return String(x.EffectId) === String(efeito); })[0];
+    var t = e && e[voc], a = t ? numeroDe(t[g]) : null, b = t ? numeroDe(t[3]) : null;
+    return a != null && b ? a / b : 1;
+  }
+  function razaoSupremo(chave, g) {
+    var s = STR && STR.SupremeModInfos[String(chave)], a = s ? numeroDe(s.EffectInfo[g]) : null, b = s ? numeroDe(s.EffectInfo[3]) : null;
+    return a != null && b ? a / b : 1;
+  }
+  function momentumSupremo(chave, g) { var s = STR && STR.SupremeModInfos[String(chave)]; return s ? momentumDe(s.EffectInfo[g]) : 0; }
+  // troca, no motor do planner, o que ele devolve sobre as gemas pelos valores nos graus escolhidos
+  function corrigirMotor(Mod) {
+    var P = Mod && Mod.SkillwheelPlanner && Mod.SkillwheelPlanner.prototype;
+    if (!P || P.__graus || !P.getVesselParameters) return;
+    P.__graus = true;
+    var orig = { vessels: P.getVesselParameters, basicos: P.getGemsBasicModEffectSummary, supremos: P.getGemsSupremeModSummary,
+      momentum: P.getVesselsMomentumBonus, codigo: P.getCode, ler: P.updateByCode };
+    var vocDo = function (p) {
+      var v = p.getVocation(), nomes = ['Knight', 'Druid', 'Sorcerer', 'Paladin', 'Monk'];
+      for (var i = 0; i < nomes.length; i++) { var e = Mod.EActiveVocation[nomes[i]]; if (e === v || (e && v && e.value === v.value)) return nomes[i].toLowerCase(); }
+      return 'knight';
+    };
+    // os vessels como o motor dá (grau IV), com os efeitos dos dois mods básicos em listas
+    var noIV = function (p) { return listaDe(orig.vessels.call(p)).map(function (b) { return { b: b, m: [listaDe(b.valueBasicMod1), listaDe(b.valueBasicMod2)] }; }); };
+    P.getVesselParameters = function () {
+      var voc = vocDo(this);
+      var saida = noIV(this).map(function (v, i) {
+        ['valueBasicMod1', 'valueBasicMod2'].forEach(function (campo, n) {
+          var chave = n ? v.b.keyBasicMod2 : v.b.keyBasicMod1;
+          v.b[campo] = vetor(v.m[n].map(function (ef) { return Object.assign({}, ef, { value: arred(ef.value * razaoBasico(voc, chave, ef.id, grauDe(i, n))) }); }));
+        });
+        return v.b;
+      });
+      VOC = voc;
+      VESSELS = saida.map(function (b) { return { liberado: !!b.isUnlocked, k: [b.keyBasicMod1, b.keyBasicMod2, b.keySupremeMod] }; });
+      return vetor(saida);
+    };
+    P.getGemsBasicModEffectSummary = function () {
+      var voc = vocDo(this), dif = {};   // o que muda em cada efeito, somando os vessels liberados (travado não conta no motor)
+      noIV(this).forEach(function (v, i) {
+        if (!v.b.isUnlocked) return;
+        [v.b.keyBasicMod1, v.b.keyBasicMod2].forEach(function (chave, n) {
+          if (chave < 0) return;
+          v.m[n].forEach(function (ef) { dif[ef.id] = (dif[ef.id] || 0) + ef.value * (razaoBasico(voc, chave, ef.id, grauDe(i, n)) - 1); });
+        });
+      });
+      return vetor(listaDe(orig.basicos.call(this)).map(function (s) { return Object.assign({}, s, { value: arred(s.value + (dif[s.id] || 0)) }); }));
+    };
+    P.getGemsSupremeModSummary = function () {
+      var soma = {}, conta = {};
+      noIV(this).forEach(function (v, i) {
+        var k = v.b.keySupremeMod;
+        if (!v.b.isUnlocked || k < 0) return;
+        soma[k] = (soma[k] || 0) + razaoSupremo(k, grauDe(i, 2));
+        conta[k] = (conta[k] || 0) + 1;
+      });
+      return vetor(listaDe(orig.supremos.call(this)).map(function (s) {
+        return conta[s.id] ? Object.assign({}, s, { value: arred(s.value * soma[s.id] / conta[s.id]) }) : s;
+      }));
+    };
+    // Momentum vem dos augments de cooldown: cada grau acima do I soma +0,33%
+    P.getVesselsMomentumBonus = function () {
+      var m = orig.momentum.call(this), iv = 0, agora = 0;
+      noIV(this).forEach(function (v, i) {
+        var k = v.b.keySupremeMod;
+        if (!v.b.isUnlocked || k < 0) return;
+        iv += momentumSupremo(k, 3);
+        agora += momentumSupremo(k, grauDe(i, 2));
+      });
+      return iv > 0 ? arred(m * agora / iv) : m;
+    };
+    P.getCode = function () { var c = orig.codigo.call(this); return c ? c + sufixoGraus(noIV(this).map(function (v) { return v.b; })) : c; };
+    P.updateByCode = function (codigo) { var sep = separarGraus(String(codigo || '')); GRAUS = sep.graus; return orig.ler.call(this, sep.base); };
+  }
+  function envolverMotor() {
+    var criar = window.createModule;
+    if (typeof criar !== 'function' || criar.__graus) return;
+    window.createModule = function () { return criar.apply(this, arguments).then(function (Mod) { corrigirMotor(Mod); return Mod; }); };
+    window.createModule.__graus = true;
+  }
+  // a tela do planner, depois que ele desenha: seletores de grau do vessel escolhido, texto do mod supremo e selos dos vessels
+  function corrigirSupremo(caixa, i) {
+    var el = document.getElementById(caixa + '-gem-mod3'), v = i != null ? VESSELS[i] : null;
+    if (!el || !v || v.k[2] < 0 || !STR) return;
+    var s = STR.SupremeModInfos[String(v.k[2])], g = grauDe(i, 2);
+    if (!s || g === 3 || s.EffectInfo[3] === s.EffectInfo[g]) return;
+    var de = s.EffectInfo[3], para = s.EffectInfo[g], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), no;
+    while ((no = w.nextNode())) if (no.nodeValue.indexOf(de) >= 0) no.nodeValue = no.nodeValue.split(de).join(para);
+  }
+  // as opções das listas de mods do vessel escolhido, no grau dele (o planner escreve o valor do grau IV)
+  function textoBasico(k, g) {
+    var nomes = STR.BasicModEffectInfos || {};
+    return (STR.BasicModConfig[String(k)] || []).map(function (e) {
+      var t = e[VOC], nome = String((nomes[e.EffectId] || {}).Name || '').split('|')[0];
+      return t && t[g] ? t[g] + ' ' + nome : '';
+    }).filter(Boolean).join(' / ');
+  }
+  function textoSupremo(k, g) {
+    var s = STR.SupremeModInfos[String(k)];
+    if (!s || !s.EffectInfo[g]) return '';
+    var nome = String(s.Name || '').split('|');
+    return (nome[1] || nome[0]) ? (nome[1] || nome[0]) + ' (' + s.EffectInfo[g] + ')' : s.EffectInfo[g];
+  }
+  function corrigirOpcoes() {
+    if (VESSEL_SEL == null || !STR) return;
+    [1, 2, 3].forEach(function (n) {
+      var sel = document.querySelector('select[name="wod-selection-box-gem-mod' + n + '-dropdown"]'), g = grauDe(VESSEL_SEL, n - 1);
+      if (!sel || g === 3) return;
+      Array.prototype.forEach.call(sel.options, function (o) {
+        var k = parseInt(o.value, 10), t = k >= 0 ? (n < 3 ? textoBasico(k, g) : textoSupremo(k, g)) : '';
+        if (t && o.textContent !== t) o.textContent = t;
+      });
+    });
+  }
+  function ajustarTela() {
+    corrigirOpcoes();
+    var v = VESSEL_SEL != null ? VESSELS[VESSEL_SEL] : null;
+    Array.prototype.forEach.call(document.querySelectorAll('#wod-selection-box .GrauMod'), function (s) {
+      var n = +s.getAttribute('data-mod'), tem = !!(v && v.k[n] >= 0);
+      if (s.classList.contains('hide') === tem) s.classList.toggle('hide', !tem);
+      if (tem && s.value !== String(grauDe(VESSEL_SEL, n))) s.value = String(grauDe(VESSEL_SEL, n));
+    });
+    corrigirSupremo('wod-selection-box', VESSEL_SEL);
+    corrigirSupremo('wod-information-box', VESSEL_SOB);
+    Array.prototype.forEach.call(document.querySelectorAll('#wod-vessels-box .VesselContainer'), function (c, i) {
+      var vs = VESSELS[i];
+      Array.prototype.forEach.call(c.querySelectorAll('.VesselModsDisplay > .ModIcon'), function (ic, n) {
+        var txt = vs && vs.k[n] >= 0 ? ROMANOS[grauDe(i, n)] : '', selo = ic.querySelector('.GrauSelo');
+        if (!txt) { if (selo) selo.remove(); return; }
+        if (!selo) { selo = document.createElement('span'); selo.className = 'GrauSelo'; ic.appendChild(selo); }
+        if (selo.textContent !== txt) selo.textContent = txt;
+      });
+    });
+  }
+  function ligarGraus() {
+    var caixa = document.getElementById('wod-vessels-box'), agendado = false;
+    var indice = function (e) { var c = e.target.closest ? e.target.closest('.VesselContainer') : null; return c ? Array.prototype.indexOf.call(c.parentNode.children, c) : null; };
+    // na captura: o planner troca a caixa dos vessels a cada clique
+    caixa.addEventListener('click', function (e) { var i = indice(e); if (i != null) VESSEL_SEL = i; }, true);
+    caixa.addEventListener('mousemove', function (e) { VESSEL_SOB = indice(e); }, true);
+    caixa.addEventListener('mouseleave', function () { VESSEL_SOB = null; });
+    document.getElementById('wod-selection-box').addEventListener('change', function (e) {
+      if (!e.target.classList.contains('GrauMod') || VESSEL_SEL == null) return;
+      var g = (GRAUS[VESSEL_SEL] || [3, 3, 3]).slice();
+      g[+e.target.getAttribute('data-mod')] = +e.target.value;
+      GRAUS[VESSEL_SEL] = g;
+      // o planner só refaz os números quando algo muda: o mod 1 "muda" para ele mesmo e o código novo (com os graus) refaz tudo
+      var s = document.querySelector('select[name="wod-selection-box-gem-mod1-dropdown"]');
+      if (s) s.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    new MutationObserver(function () {
+      if (agendado) return;
+      agendado = true;
+      setTimeout(function () { agendado = false; ajustarTela(); }, 0);
+    }).observe(document.getElementById('wod-wrapper'), { childList: true, subtree: true, characterData: true });
+    ajustarTela();
+  }
   // monta a roda pelos pontos de cada fatia (a do Optimizer): um motor do planner à parte recebe os pontos de dentro para fora
   // (a fatia só aceita pontos depois de liberada por uma vizinha cheia) e devolve o código, que o planner da tela importa
   function montarPelosPontos(m, depois) {
@@ -181,7 +376,7 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
       depois();
     }).catch(function (err) { avisar({ tipo: 'erro', msg: 'não consegui montar a roda (' + (err && err.message || err) + ')' }); });
   }
-  // o desenho da roda para a extensão da Twitch: um motor do planner à parte lê o código e devolve, fatia por fatia
+  // o desenho da roda para a extensão da Twitch: um motor do planner à parte lê o código (com os graus) e devolve, fatia por fatia
   // (QTL0..QTL8, QTR, QBL, QBR), [pontos, máximo, liberada, ícone do meio, ícone pequeno] e, canto por canto (TL, TR, BL, BR),
   // [nível, preenchimento em milésimos, ícone grande]. O ícone do meio de uma revelação já vem somado ao do canto dela.
   var motorDesenho = null, NOMES_FATIAS = [];
@@ -209,6 +404,12 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
           c: ['TL', 'TR', 'BL', 'BR'].map(function (n) {
             var c = cantos[Mod.EQuarter[n].value];
             return c ? [c.level, Math.round(c.fillPercent * 1000), c.largePerkId] : [0, 0, 0];
+          }),
+          // vessel por vessel: [liberado, nível (0 lesser, 1 regular, 2 greater), moldura, gema + 1 (0 = vazio),
+          // mod 1 + 1, mod 2 + 1, supremo + 1 (0 = sem mod), grau do mod 1, do mod 2, do supremo (0 = I ... 3 = IV)]
+          v: listaDe(p.getVesselParameters()).map(function (b, i) {
+            return [b.isUnlocked ? 1 : 0, b.vesselLevel, b.socketBezelImgId, b.hasGem ? b.gemImgId + 1 : 0,
+              b.keyBasicMod1 + 1, b.keyBasicMod2 + 1, b.keySupremeMod + 1, grauDe(i, 0), grauDe(i, 1), grauDe(i, 2)];
           })
         };
       } finally { p.delete(); }
@@ -227,7 +428,10 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
       document.getElementById('wod-information-box').innerHTML = montarPainel('wod-information-box', false);
       if (!d.editavel) document.body.classList.add('leitura');   // só ver: esconde a vocação e a Seleção (botões, gemas)
       if (d.soRoda) document.body.classList.add('so-roda');
-      injetar(d.jquery); injetar(d.skillgrid); injetar(d.planner);
+      try { STR = JSON.parse(d.strings); } catch (e) { STR = null; }
+      injetar(d.jquery); injetar(d.skillgrid);
+      if (STR && STR.BasicModConfig && STR.SupremeModInfos) envolverMotor();   // sem a tabela de graus fica tudo no IV, como no tibia.com
+      injetar(d.planner);
       var textos = 'data:application/json;charset=utf-8;base64,' + btoa(unescape(encodeURIComponent(d.strings)));
       runWodPlanner(textos, { warning: 'wod-warning', wrapper: 'wod-wrapper', vocationRadio: 'wod-vocation', reqPoints: 'wod-reqpoints', limitPoints: 'wod-limitpoints',
         code: 'wod-code', codeCopy: 'wod-code-copy', codeUrl: 'wod-code-url', codeImport: 'wod-code-import', codeReset: 'wod-code-reset', codeInput: 'wod-code-input',
@@ -241,6 +445,7 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
         var pronto = !document.getElementById('wod-wrapper').classList.contains('hide');
         if (pronto) {
           clearInterval(espera);
+          ligarGraus();
           if (!d.montar && d.codigo) {   // sem código: o planner começa vazio (o tibia.com converte sozinho um código de antes do update)
             document.getElementById('wod-code-input').value = d.codigo;
             document.getElementById('wod-code-import').click();

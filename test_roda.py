@@ -16,6 +16,9 @@ class TestCodigo(unittest.TestCase):
         # link do planner: pega o code=
         self.assertEqual(roda.validar_codigo("https://www.tibia.com/community/?subtopic=wheelofdestinyplanner&code=K0Y2AgDP4jAQA"), "K0Y2AgDP4jAQA")
         self.assertEqual(roda.validar_codigo("K0OzEthYGBYVqKN5BM8TZiwAb-IwEA"), "K0OzEthYGBYVqKN5BM8TZiwAb-IwEA")  # tem '-'
+        # graus das gemas no fim do código ("~G" + 3 dígitos por vessel): continua o mesmo código, com a vocação da 1ª letra
+        self.assertEqual(roda.validar_codigo("S1OzEtJWXaiWkp3t4pQMLIyDsFQkJEToBlVf~G333000"), "S1OzEtJWXaiWkp3t4pQMLIyDsFQkJEToBlVf~G333000")
+        self.assertEqual(roda.vocacao_do_codigo("S1OzEtJWXaiWkp3t4pQMLIyDsFQkJEToBlVf~G333000"), "Sorcerer")
         for ruim in ("", "   ", None, "abc", "X0Y2AgDP4jAQA", "K0Y2 AgDP4jAQA", "K0Y2AgDP4jAQA!", "K" * 300, "https://tibia.com/?code=%%%"):
             self.assertIsNone(roda.validar_codigo(ruim), repr(ruim))
 
@@ -287,11 +290,23 @@ class TestCodigoTwitch(unittest.TestCase):
             d = self.abrir(roda.codigo_twitch({"titulo": "x", "codigo": "K0Y2AgDP4jAQA"}, secoes, torto))
             self.assertNotIn("d", d, torto)
 
+    def test_gemas_vao_junto(self):
+        secoes = [{"titulo": "Gem Perks", "linhas": ["Mana", "+300"]}]
+        com = {**self.DESENHO, "v": [[1, 2, 17, 9, 34, 26, 44, 0, 0, 0], [0, 0, 15, 0, 0, 0, 0, 3, 3, 3]]}
+        d = self.abrir(roda.codigo_twitch({"titulo": "x", "codigo": "S0Y2AgDP4jAQA"}, secoes, com))
+        self.assertEqual(d["d"], com)
+        # vessel torto: só as gemas ficam de fora (a roda continua)
+        for torto in ([[1, 3, 17, 9, 34, 26, 44, 0, 0, 0]], [[1, 2, 17, 9, 34, 26, 44, 0, 0, 4]], [[1, 2, 17, 9, 34, 26, 44, 0, 0]],
+                      [[1, 2, 17, -1, 34, 26, 44, 0, 0, 0]], [], [[0] * 10] * 13, "x"):
+            d = self.abrir(roda.codigo_twitch({"titulo": "x", "codigo": "S0Y2AgDP4jAQA"}, secoes, {**self.DESENHO, "v": torto}))
+            self.assertEqual(d["d"], self.DESENHO, torto)
+
     def test_cabe_na_twitch_com_desenho(self):
         linhas = []
         for n in range(80):
             linhas += ["Perk numero %d com um nome comprido" % n, "+%d%%" % (n + 1)]
         desenho = {"f": [[n * 7 % 201, 1000, n % 2, n * 5 % 256, n % 5] for n in range(36)], "c": [[3, 999, 15]] * 4}
+        desenho["v"] = [[1, 2, 17, 9 + n, 34 + n, 26 + n, 44 + n, n % 4, (n + 1) % 4, (n + 2) % 4] for n in range(8)]
         codigo = roda.codigo_twitch({"titulo": "T" * 200, "codigo": "K0Y2AgDP4jAQA"}, [{"titulo": "S" * 90, "linhas": linhas}] * 12, desenho)
         self.assertIn("d", self.abrir(codigo))
         self.assertLess(len(codigo), 5 * 1024)

@@ -7,6 +7,9 @@ e escolhe qual usou em cada hunt.
 - O código do planner: 1ª letra = vocação (K, P, S, D, M) e o resto é o conteúdo da roda (formato do próprio planner).
 - A visualização usa o planner do próprio tibia.com: cada PC baixa os arquivos dele (static.tibia.com) na primeira vez e
   guarda em cache_roda/. Nada disso vai para o GitHub nem para o instalador.
+- O app pode pôr "~G" + 3 dígitos por vessel (grau de cada mod de gema: 0 = I ... 3 = IV) no fim do código: o planner do
+  tibia.com só calcula o grau IV, e a tela (web/roda.js) refaz os números com os graus escolhidos. O link para o tibia.com
+  vai sem esse final.
 - Código "W26." + JSON em base64url ({"vocation", "points", ...}): o formato que o Optimizer gerava (pontos de cada fatia, na
   ordem da prévia da comunidade). Continua aceito; a tela converte para o planner oficial ao abrir (web/roda.js).
 """
@@ -28,7 +31,8 @@ BASE_DIR = data_dir()
 RODAS_PATH = os.path.join(BASE_DIR, "rodas.json")
 PASTA_CACHE = os.path.join(BASE_DIR, "cache_roda")
 RESUMO_PATH = os.path.join(BASE_DIR, "cache_roda_resumo.json")
-VERSAO_RESUMO = 4   # 2: uma linha por elemento do planner; 3: tudo refeito no planner oficial; 4: com o desenho da roda (Twitch)
+VERSAO_RESUMO = 5   # 2: uma linha por elemento do planner; 3: tudo refeito no planner oficial; 4: com o desenho da roda (Twitch);
+                    # 5: o desenho leva as gemas (vessels) e o resumo vem com os graus de verdade dos mods
 FORMATO = "zandao-tibia-tools-rodas"
 
 STATIC = "https://static.tibia.com/"
@@ -188,8 +192,10 @@ def remover(id_, caminho=None):
 # ---------------------------------------------------------------------------
 def limpar_desenho(desenho):
     """O desenho da roda que o planner manda, conferido: {"f": 36 fatias [pontos, máximo, liberada, ícone do meio, ícone
-    pequeno] (QTL0..QTL8, QTR, QBL, QBR), "c": 4 cantos [nível, preenchimento em milésimos, ícone grande] (TL, TR, BL, BR)}.
-    None se não prestar. A extensão da Twitch (js/codec.js) confere do mesmo jeito; mudou aqui, muda lá."""
+    pequeno] (QTL0..QTL8, QTR, QBL, QBR), "c": 4 cantos [nível, preenchimento em milésimos, ícone grande] (TL, TR, BL, BR),
+    "v" (opcional): até 12 vessels [liberado, nível, moldura, gema + 1, mod 1 + 1, mod 2 + 1, supremo + 1, grau do mod 1,
+    do mod 2, do supremo] (0 = sem gema / sem mod; grau 0 = I ... 3 = IV)}.
+    None se não prestar ("v" torto só fica de fora). A extensão da Twitch (js/codec.js) confere do mesmo jeito; mudou aqui, muda lá."""
     if not isinstance(desenho, dict):
         return None
     f, c = desenho.get("f"), desenho.get("c")
@@ -207,7 +213,13 @@ def limpar_desenho(desenho):
     cantos = [numeros(x, 3, (9, 1000, 255)) for x in c]
     if None in fatias or None in cantos:
         return None
-    return {"f": fatias, "c": cantos}
+    saida = {"f": fatias, "c": cantos}
+    v = desenho.get("v")
+    if isinstance(v, list) and 0 < len(v) <= 12:
+        vessels = [numeros(x, 10, (1, 2, 255, 255, 255, 255, 255, 3, 3, 3)) for x in v]
+        if None not in vessels:
+            saida["v"] = vessels
+    return saida
 
 
 def resumo_guardar(codigo, secoes, caminho=None, desenho=None):
