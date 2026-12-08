@@ -366,7 +366,7 @@ $('cfg-sets').addEventListener('click', async (e) => {
   if (d.setEditar) return abrirEditorSet(achar(d.setEditar));
   if (d.setTwitch) {
     const r = await api.set_copiar_twitch(d.setTwitch);
-    return r && r.ok ? toast('Código copiado! Cole na configuração da extensão da Twitch e clique em "Usar este set".')
+    return r && r.ok ? toast('Código copiado! Cole na configuração da extensão da Twitch e clique em "Usar este código".')
       : toast((r && r.erro) || 'Não consegui copiar o código.', true);
   }
   if (d.setApagar) {

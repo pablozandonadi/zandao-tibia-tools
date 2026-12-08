@@ -221,3 +221,49 @@ class TestPaginaRodaNova(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCodigoTwitch(unittest.TestCase):
+    """Código "TTR1." da roda para a extensão da Twitch (projeto twitch-tibia-overlay, js/codec.js)."""
+
+    @staticmethod
+    def abrir(codigo):
+        import base64
+        import zlib
+        b = codigo[5:]
+        return json.loads(zlib.decompress(base64.urlsafe_b64decode(b + "=" * (-len(b) % 4)), -15).decode("utf-8"))
+
+    def test_so_o_que_a_roda_da(self):
+        secoes = [
+            {"titulo": "Dedication Perks", "linhas": ["Hit Points", "+1,500", "Mana", "+0", "Capacity", "+250", "Mitigation Multiplier", "0%"]},
+            {"titulo": "Revelation Perks", "linhas": ["Damage and Healing", "+20", "Avatar of Storm", "Stage 2", "Beam Mastery", "Locked"]},
+            {"titulo": "Conviction Perks", "linhas": []},
+            {"titulo": "Gems", "linhas": ["Augmented Great Fire Wave", "II", "Spell: dano extra", "None"]},
+        ]
+        codigo = roda.codigo_twitch({"titulo": "solo beam", "codigo": "S0Y2BgYJgmCSS8UxhSvBmMGFIYvI1A_BQQAQH_kQ"}, secoes)
+        self.assertTrue(codigo.startswith("TTR1."))
+        d = self.abrir(codigo)
+        self.assertEqual((d["t"], d["v"]), ("solo beam", "sorcerer"))
+        self.assertEqual(d["s"], [
+            ["Dedication Perks", [["Hit Points", "+1,500"], ["Capacity", "+250"]]],
+            ["Revelation Perks", [["Damage and Healing", "+20"], ["Avatar of Storm", "Stage 2"]]],
+            ["Gems", [["Augmented Great Fire Wave", "II"], ["Spell: dano extra", ""]]],
+        ])
+
+    def test_sem_resumo_ou_roda_vazia(self):
+        r = {"titulo": "x", "codigo": "K0Y2AgDP4jAQA"}
+        self.assertEqual(roda.codigo_twitch(r, None), "")
+        self.assertEqual(roda.codigo_twitch(r, []), "")
+        self.assertEqual(roda.codigo_twitch(r, [{"titulo": "Dedication Perks", "linhas": ["Hit Points", "+0", "Mana", "0"]}]), "")
+        self.assertEqual(roda.codigo_twitch(r, ["lixo", {"titulo": 3, "linhas": "nada"}]), "")
+
+    def test_cabe_na_twitch(self):
+        linhas = []
+        for n in range(80):
+            linhas += ["Perk numero %d com um nome comprido" % n, "+%d%%" % (n + 1)]
+        codigo = roda.codigo_twitch({"titulo": "T" * 200, "codigo": "K0Y2AgDP4jAQA"}, [{"titulo": "S" * 90, "linhas": linhas}] * 12)
+        d = self.abrir(codigo)
+        self.assertEqual(len(d["t"]), 60)
+        self.assertEqual(len(d["s"]), 8)
+        self.assertTrue(all(len(s[1]) == 40 and len(s[0]) == 40 for s in d["s"]))
+        self.assertLess(len(codigo), 5 * 1024)

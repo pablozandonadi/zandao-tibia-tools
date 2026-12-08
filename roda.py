@@ -21,6 +21,7 @@ import threading
 import time
 import urllib.request
 import uuid
+import zlib
 
 from app_paths import data_dir, install_dir, resource_dir
 BASE_DIR = data_dir()
@@ -224,6 +225,55 @@ def resumo_obter(codigo, caminho=None):
         return item.get("secoes") if item.get("v") == VERSAO_RESUMO else None
     except (OSError, json.JSONDecodeError, AttributeError):
         return None
+
+
+# ---------------------------------------------------------------------------
+# código para a extensão da Twitch (hover na live)
+# ---------------------------------------------------------------------------
+_VALOR_TWITCH = re.compile(r"^(?:[+-]?[0-9][0-9,]*(?:[.][0-9]+)?%?|Locked|Stage [0-9]+|[IVX]+)$")
+_ZERO_TWITCH = re.compile(r"^(?:[+-]?0+(?:[.,]0+)?%?|Locked|Stage 0)$")
+
+
+def _pares_resumo(linhas):
+    """[[nome, valor]] de uma seção do resumo (nome e valor vêm seguidos); zero e "Locked" ficam de fora."""
+    itens = [x.strip() for x in linhas if isinstance(x, str) and x.strip() and x.strip().lower() != "none"]
+    pares, i = [], 0
+    while i < len(itens):
+        nome = itens[i]
+        val = itens[i + 1] if i + 1 < len(itens) else None
+        if val is not None and _VALOR_TWITCH.match(val) and not _VALOR_TWITCH.match(nome):
+            pares.append([nome, val])
+            i += 2
+            continue
+        if not _VALOR_TWITCH.match(nome):
+            pares.append([nome, ""])   # texto sem valor (ex.: "Spell X: efeito")
+        i += 1
+    return [p for p in pares if not _ZERO_TWITCH.match(p[1])]
+
+
+def codigo_twitch(roda, secoes):
+    """"TTR1." + base64url(deflate cru do JSON compacto): a roda para colar na configuração da extensão da Twitch.
+
+    {"t": título, "v": vocação (minúsculas), "s": [[título da seção, [[nome, valor], ...]], ...]}, só com o que a roda
+    dá de verdade (sem zeros nem "Locked"), porque a Twitch guarda no máximo 5 KB por canal (junto com o set e as magias).
+    "" = sem resumo (o planner ainda não calculou) ou roda vazia.
+    A extensão (projeto twitch-tibia-overlay, js/codec.js) lê esse formato; mudou aqui, muda lá."""
+    roda = roda if isinstance(roda, dict) else {}
+    secs = []
+    for s in (secoes or [])[:8]:
+        if not isinstance(s, dict) or not isinstance(s.get("linhas"), list):
+            continue
+        pares = _pares_resumo(s["linhas"])[:40]
+        if pares:
+            titulo = s.get("titulo") if isinstance(s.get("titulo"), str) else ""
+            secs.append([titulo.strip()[:40], [[n[:60], v[:24]] for n, v in pares]])
+    if not secs:
+        return ""
+    voc = vocacao_do_codigo(roda.get("codigo"))
+    compacto = {"t": (roda.get("titulo") or "Roda")[:60], "s": secs, **({"v": voc.lower()} if voc else {})}
+    comp = zlib.compressobj(9, zlib.DEFLATED, -15)   # -15 = deflate cru, o "deflate-raw" do navegador
+    dados = comp.compress(json.dumps(compacto, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + comp.flush()
+    return "TTR1." + base64.urlsafe_b64encode(dados).decode("ascii").rstrip("=")
 
 
 # ---------------------------------------------------------------------------

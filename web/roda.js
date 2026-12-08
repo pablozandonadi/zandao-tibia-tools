@@ -359,7 +359,7 @@ const rodaInicial = async (personagem) => (await api.hunt_ultima_roda(personagem
 const codigoCurto = (c) => (c.length > 16 ? c.slice(0, 16) + '…' : c);
 
 const linhaRodaCfg = (r) => `<div class="roda-nome"><b>${esc(r.titulo)}</b> <span class="chip chip-neutro">${esc(r.vocacao)}</span>${ehRodaNova(r.codigo) ? ' <span class="chip chip-neutro" title="Roda do update de inverno (vessels e gemas)">❄ nova</span>' : ''} <code class="dim" title="${esc(r.codigo)}">${esc(codigoCurto(r.codigo))}</code></div>
-      <div class="acoes"><button class="btn btn-sm" data-roda-ver="${esc(r.id)}">👁 Ver</button><button class="btn btn-sm" data-roda-editar="${esc(r.id)}" title="Abrir a roda para editar">🛠 Editar</button>${ehRodaNova(r.codigo) ? '' : `<button class="btn btn-sm" data-roda-converter="${esc(r.id)}" title="Abre esta roda no planner novo (update de inverno, com vessels e gemas) para salvar no formato novo">❄ Converter</button>`}<button class="btn btn-sm" data-roda-renomear="${esc(r.id)}" title="Renomear">✎</button>
+      <div class="acoes"><button class="btn btn-sm" data-roda-ver="${esc(r.id)}">👁 Ver</button><button class="btn btn-sm" data-roda-editar="${esc(r.id)}" title="Abrir a roda para editar">🛠 Editar</button>${ehRodaNova(r.codigo) ? '' : `<button class="btn btn-sm" data-roda-converter="${esc(r.id)}" title="Abre esta roda no planner novo (update de inverno, com vessels e gemas) para salvar no formato novo">❄ Converter</button>`}<button class="btn btn-sm" data-roda-twitch="${esc(r.id)}" title="Copia um código para colar na configuração da extensão da Twitch: quem assiste à live passa o mouse e vê os bônus da sua roda">📺 Copiar para a Twitch</button><button class="btn btn-sm" data-roda-renomear="${esc(r.id)}" title="Renomear">✎</button>
         <button class="btn btn-sm btn-danger" data-roda-apagar="${esc(r.id)}" title="Apagar">✕</button></div>`;
 function desenharRodasConfig() {
   const minhas = doPers(RODAS, MEUS.atual);
@@ -379,9 +379,9 @@ async function adicionarRoda() {
 $('roda-add').addEventListener('click', adicionarRoda);
 $('roda-codigo').addEventListener('keydown', (e) => { if (e.key === 'Enter') adicionarRoda(); });
 $('cfg-rodas').addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-roda-ver],[data-roda-editar],[data-roda-converter],[data-roda-renomear],[data-roda-apagar]');
+  const b = e.target.closest('[data-roda-ver],[data-roda-editar],[data-roda-converter],[data-roda-twitch],[data-roda-renomear],[data-roda-apagar]');
   if (!b) return;
-  const d = b.dataset, roda = RODAS.find((r) => r.id === (d.rodaVer || d.rodaEditar || d.rodaConverter || d.rodaRenomear || d.rodaApagar));
+  const d = b.dataset, roda = RODAS.find((r) => r.id === (d.rodaVer || d.rodaEditar || d.rodaConverter || d.rodaTwitch || d.rodaRenomear || d.rodaApagar));
   if (!roda) return;
   if (d.rodaVer) {
     rodaEdicao = null;
@@ -394,6 +394,18 @@ $('cfg-rodas').addEventListener('click', async (e) => {
     abrirEditorRoda(roda);
   } else if (d.rodaConverter) {
     abrirEditorRoda(roda, { nova: true });
+  } else if (d.rodaTwitch) {
+    // os bônus vêm do resumo do planner oficial; sem resumo guardado, o planner abre escondido uma vez para calcular
+    b.disabled = true;
+    toast('Lendo os bônus da roda…');
+    try {
+      await garantirResumoRoda(roda.codigo);
+      const r = await api.roda_copiar_twitch(roda.id);
+      if (r && r.ok) toast('Código da roda copiado! Cole na configuração da extensão da Twitch e clique em "Usar este código".');
+      else toast((r && r.erro) || 'Não consegui copiar o código.', true);
+    } finally {
+      b.disabled = false;
+    }
   } else if (d.rodaRenomear) {
     const novo = prompt('Novo nome da roda:', roda.titulo);
     if (novo === null) return;

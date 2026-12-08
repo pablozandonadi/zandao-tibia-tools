@@ -1235,6 +1235,19 @@ class API:
     def roda_resumo(self, codigo):
         return roda.resumo_obter(codigo)
 
+    def roda_copiar_twitch(self, id_):
+        """Copia o código da roda (bônus que o planner calculou) para colar na configuração da extensão da Twitch."""
+        r = roda.obter(id_)
+        if not r:
+            return {"ok": False, "erro": "Roda não encontrada."}
+        codigo = roda.codigo_twitch(r, roda.resumo_obter(r["codigo"]))
+        if not codigo:
+            return {"ok": False, "erro": "Não consegui ler os bônus dessa roda. Abra no 👁 Ver uma vez e tente de novo."}
+        try:
+            return {"ok": bool(copiar_para_clipboard(codigo))}
+        except Exception:
+            return {"ok": False, "erro": "Não consegui copiar o código."}
+
     def roda_arquivos(self):
         """Os arquivos do planner da roda (baixados do tibia.com na primeira vez; ver roda.py)."""
         return roda.arquivos_planner()
