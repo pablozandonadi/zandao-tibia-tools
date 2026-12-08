@@ -3,11 +3,15 @@
 // sem os seus arquivos): o iframe só recebe os arquivos e o código, desenha a roda e mostra o resumo dos perks.
 // Sem internet / se o planner mudar: a tela cai no plano B (título + código + link para o planner oficial).
 // Usa do index.html: api (pywebview) e esc().
-let RODA_ARQ = null;       // arquivos do planner (texto), baixados uma vez por sessão
+let RODA_ARQ = null;       // arquivos do planner (texto), lidos uma vez por sessão (a cópia do PC só troca quando o app sobe a versão; ver roda.py)
 const RODA_URL_OFICIAL = 'https://www.tibia.com/community/?subtopic=wheelofdestinyplanner&code=';
-// roda nova (update de inverno 2026: vessels e gemas): código "W26.…", aberto no planner da comunidade (prévia não oficial; ver roda.py)
+// código "W26.…" (o formato que o Optimizer gera): só abre no planner da comunidade (prévia não oficial; ver roda.py).
+// Todo o resto (montar, editar, o menu Wheel of Destiny) usa o planner oficial do tibia.com.
 const RODA_SITE_NOVA = 'https://tibia-destiny-winter-workbench.palescone.chatgpt.site/';
 const ehRodaNova = (codigo) => /^W26\./.test(codigo || '');
+// código do planner do tibia.com de antes do update da roda (08/12/2026): o planner atual não lê mais (ver roda.py)
+const ehRodaAntiga = (codigo) => /^[KPSDM]0/.test(codigo || '');
+const AVISO_RODA_ANTIGA = 'Esta roda é de antes do update da roda (08/12/2026) e o planner do tibia.com não lê mais o código dela: em Configurações › Minhas rodas, clique em 🛠 Editar, monte de novo e salve.';
 let RODA_NOVA_HTML = null; // a página do planner novo, baixada uma vez por sessão
 const linkRoda = (codigo) => (ehRodaNova(codigo) ? RODA_SITE_NOVA + '#build=' + codigo : RODA_URL_OFICIAL + encodeURIComponent(codigo));
 
@@ -92,6 +96,13 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
   .SmallButtonRow input[type=button] { background: #2a303b; color: #e8e4d9; border: 1px solid #666; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
   .SmallButtonRow input[type=button]:hover { border-color: #f5b301; }
   .GemWrapper, .VesselWrapper { margin-bottom: 8px; }
+  /* vessels (roda do update de inverno): o planner monta uma caixa por vessel, com as gemas encaixadas; travado = apagado */
+  #wod-vessels-box { display: flex; flex-wrap: wrap; gap: 4px; }
+  .VesselContainer { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px; border: 1px solid #3a4150; border-radius: 6px; background: #20252e; cursor: pointer; }
+  .VesselContainer:hover { border-color: #f5b301; }
+  .VesselContainer.Locked { opacity: .5; }
+  .VesselModsDisplay { display: flex; gap: 2px; }
+  .ModIcon { background-repeat: no-repeat; }
   .GemModsWrapper { display: grid; gap: 4px; }
   .GemDropdownWrapper select { width: 100%; }
   .ModEffectWrapper { display: flex; gap: 6px; align-items: center; min-height: 18px; margin-bottom: 4px; }
@@ -124,6 +135,7 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
       <span>Pontos de promoção: <span id="wod-reqpoints">0</span> / <input id="wod-limitpoints" type="text" maxlength="4" inputmode="numeric"></span>
     </div>
     <canvas id="wod-canvas" width="522" height="522"></canvas>
+    <div class="painel" id="painel-vessels"><h4>Vessels e gemas</h4><div id="wod-vessels-box"></div></div>
   </div>
   <div class="col-info">
     <div class="painel" id="painel-selecao"><h4>Seleção</h4><div id="wod-selection-box"></div></div>
@@ -213,7 +225,7 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
         code: 'wod-code', codeCopy: 'wod-code-copy', codeUrl: 'wod-code-url', codeImport: 'wod-code-import', codeReset: 'wod-code-reset', codeInput: 'wod-code-input',
         codeInvalid: 'wod-code-invalid', codeMobile: 'wod-code-mobile', codeCopyMobile: 'wod-code-copy-mobile', codeUrlMobile: 'wod-code-url-mobile',
         codeImportMobile: 'wod-code-import-mobile', codeResetMobile: 'wod-code-reset-mobile', codeInputMobile: 'wod-code-input-mobile', codeInvalidMobile: 'wod-code-invalid-mobile',
-        selectionBox: 'wod-selection-box', maxMinus: 'wod-maxminus-button', minus: 'wod-minus-button', maxPlus: 'wod-maxplus-button', plus: 'wod-plus-button',
+        vesselsBox: 'wod-vessels-box', selectionBox: 'wod-selection-box', maxMinus: 'wod-maxminus-button', minus: 'wod-minus-button', maxPlus: 'wod-maxplus-button', plus: 'wod-plus-button',
         infoBox: 'wod-information-box', canvas: 'wod-canvas', dedicationPerks: 'wod-dedication-perks', convictionPerks: 'wod-conviction-perks',
         revelationPerks: 'wod-revelation-perks', gemPerks: 'wod-gem-perks', summaryNote: 'wod-summary-note' });
       var tentativas = 0, espera = setInterval(function () {
@@ -221,8 +233,10 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
         var pronto = !document.getElementById('wod-wrapper').classList.contains('hide');
         if (pronto) {
           clearInterval(espera);
-          document.getElementById('wod-code-input').value = d.codigo;
-          document.getElementById('wod-code-import').click();
+          if (d.codigo) {   // sem código (roda nova ou de antes do update): o planner começa vazio
+            document.getElementById('wod-code-input').value = d.codigo;
+            document.getElementById('wod-code-import').click();
+          }
           // lê os 4 painéis de resumo do planner (Dedication, Conviction, Revelation e Gems) para o Combat Stats
           var lerResumo = function () {
             return ['dedication', 'conviction', 'revelation', 'gem'].map(function (k) {
@@ -256,10 +270,14 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
 </script></body></html>`;
 
 // cria o visualizador dentro de `alvo` (um elemento). Resolve true quando a roda aparece, false se caiu no plano B.
-// nova = planner da roda nova (padrão para códigos "W26."; um código antigo aberto nele é convertido pelo próprio planner)
+// nova = planner da comunidade (só para os códigos "W26." do Optimizer); o padrão é o planner oficial do tibia.com
 async function mostrarRoda(alvo, codigo, { editavel = false, aoMudar = null, aoResumo = null, nova = ehRodaNova(codigo), soRoda = false } = {}) {
   // por padrão guarda o resumo do planner e mostra embaixo da roda as revelações, augments e gemas com as bolinhas
   if (!aoResumo) aoResumo = (c, s) => { guardarResumoRoda(c, s); mostrarPontosRoda(alvo, s); };
+  if (!nova && ehRodaAntiga(codigo)) {
+    if (!editavel) { alvo.innerHTML = `<div class="dica">⚠ ${esc(AVISO_RODA_ANTIGA)}</div>`; return false; }
+    codigo = '';   // editar: o planner começa vazio para montar de novo
+  }
   alvo.innerHTML = '<div class="dica">Carregando a roda...</div>';
   let pagina = RODA_IFRAME_HTML;
   if (nova) {
@@ -358,8 +376,8 @@ async function carregarRodas() { RODAS = (await api.roda_listar()) || []; return
 const rodaInicial = async (personagem) => (await api.hunt_ultima_roda(personagem || '')) || {};
 const codigoCurto = (c) => (c.length > 16 ? c.slice(0, 16) + '…' : c);
 
-const linhaRodaCfg = (r) => `<div class="roda-nome"><b>${esc(r.titulo)}</b> <span class="chip chip-neutro">${esc(r.vocacao)}</span>${ehRodaNova(r.codigo) ? ' <span class="chip chip-neutro" title="Roda do update de inverno (vessels e gemas)">❄ nova</span>' : ''} <code class="dim" title="${esc(r.codigo)}">${esc(codigoCurto(r.codigo))}</code></div>
-      <div class="acoes"><button class="btn btn-sm" data-roda-ver="${esc(r.id)}">👁 Ver</button><button class="btn btn-sm" data-roda-editar="${esc(r.id)}" title="Abrir a roda para editar">🛠 Editar</button>${ehRodaNova(r.codigo) ? '' : `<button class="btn btn-sm" data-roda-converter="${esc(r.id)}" title="Abre esta roda no planner novo (update de inverno, com vessels e gemas) para salvar no formato novo">❄ Converter</button>`}<button class="btn btn-sm" data-roda-twitch="${esc(r.id)}" title="Copia um código para colar na configuração da extensão da Twitch: quem assiste à live passa o mouse e vê os bônus da sua roda">📺 Copiar para a Twitch</button><button class="btn btn-sm" data-roda-renomear="${esc(r.id)}" title="Renomear">✎</button>
+const linhaRodaCfg = (r) => `<div class="roda-nome"><b>${esc(r.titulo)}</b> <span class="chip chip-neutro">${esc(r.vocacao)}</span>${ehRodaNova(r.codigo) ? ' <span class="chip chip-neutro" title="Roda no formato do Optimizer (W26.): abre no planner da comunidade">❄ Optimizer</span>' : ''}${ehRodaAntiga(r.codigo) ? ` <span class="chip chip-bad" title="${esc(AVISO_RODA_ANTIGA)}">⚠ antes do update</span>` : ''} <code class="dim" title="${esc(r.codigo)}">${esc(codigoCurto(r.codigo))}</code></div>
+      <div class="acoes"><button class="btn btn-sm" data-roda-ver="${esc(r.id)}">👁 Ver</button><button class="btn btn-sm" data-roda-editar="${esc(r.id)}" title="Abrir a roda para editar">🛠 Editar</button><button class="btn btn-sm" data-roda-twitch="${esc(r.id)}" title="Copia um código para colar na configuração da extensão da Twitch: quem assiste à live passa o mouse e vê os bônus da sua roda">📺 Copiar para a Twitch</button><button class="btn btn-sm" data-roda-renomear="${esc(r.id)}" title="Renomear">✎</button>
         <button class="btn btn-sm btn-danger" data-roda-apagar="${esc(r.id)}" title="Apagar">✕</button></div>`;
 function desenharRodasConfig() {
   const minhas = doPers(RODAS, MEUS.atual);
@@ -379,9 +397,9 @@ async function adicionarRoda() {
 $('roda-add').addEventListener('click', adicionarRoda);
 $('roda-codigo').addEventListener('keydown', (e) => { if (e.key === 'Enter') adicionarRoda(); });
 $('cfg-rodas').addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-roda-ver],[data-roda-editar],[data-roda-converter],[data-roda-twitch],[data-roda-renomear],[data-roda-apagar]');
+  const b = e.target.closest('[data-roda-ver],[data-roda-editar],[data-roda-twitch],[data-roda-renomear],[data-roda-apagar]');
   if (!b) return;
-  const d = b.dataset, roda = RODAS.find((r) => r.id === (d.rodaVer || d.rodaEditar || d.rodaConverter || d.rodaTwitch || d.rodaRenomear || d.rodaApagar));
+  const d = b.dataset, roda = RODAS.find((r) => r.id === (d.rodaVer || d.rodaEditar || d.rodaTwitch || d.rodaRenomear || d.rodaApagar));
   if (!roda) return;
   if (d.rodaVer) {
     rodaEdicao = null;
@@ -392,13 +410,19 @@ $('cfg-rodas').addEventListener('click', async (e) => {
     $('roda-view-box').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } else if (d.rodaEditar) {
     abrirEditorRoda(roda);
-  } else if (d.rodaConverter) {
-    abrirEditorRoda(roda, { nova: true });
   } else if (d.rodaTwitch) {
     // os bônus vêm do resumo do planner oficial; sem resumo guardado, o planner abre escondido uma vez para calcular
+    if (ehRodaAntiga(roda.codigo)) { toast('Essa roda é de antes do update da roda: monte de novo no 🛠 Editar, salve e copie de novo.', true); return; }
     b.disabled = true;
     toast('Lendo os bônus da roda…');
     try {
+      if (!ehRodaNova(roda.codigo)) {   // roda do planner do tibia.com: se a cópia do planner foi trocada, os bônus são calculados de novo
+        const arq = await api.roda_arquivos();
+        if (arq && arq.ok) {
+          RODA_ARQ = arq.arquivos;
+          if (arq.mudou) Object.keys(RODA_RESUMO).forEach((c) => { if (!ehRodaNova(c) && !ehRodaAntiga(c)) delete RODA_RESUMO[c]; });
+        }
+      }
       await garantirResumoRoda(roda.codigo);
       const r = await api.roda_copiar_twitch(roda.id);
       if (r && r.ok) toast('Código da roda copiado! Cole na configuração da extensão da Twitch e clique em "Usar este código".');
@@ -421,23 +445,26 @@ $('roda-view-fechar').addEventListener('click', () => { rodaEdicao = null; $('ro
 
 // ---------- montar / editar uma roda: o planner com os controles liberados; o app acompanha o código que ele gera ----------
 let rodaEdicao = null;   // {id: da roda sendo editada (ou null = roda nova), codigo: o código atual no planner}
-// roda nova (sem roda, código "W26." ou "Converter") abre no planner novo; o código antigo continua no planner do tibia.com
-async function abrirEditorRoda(roda, { nova = !roda || ehRodaNova(roda.codigo) } = {}) {
-  rodaEdicao = { id: roda ? roda.id : null, codigo: roda ? roda.codigo : '' };
-  $('roda-view-titulo').textContent = !roda ? 'Montar uma roda nova' : nova && !ehRodaNova(roda.codigo) ? `Convertendo para a roda nova: ${roda.titulo}` : `Editando: ${roda.titulo}`;
+// abre no planner oficial do tibia.com; só um código "W26." (do Optimizer) abre no planner da comunidade
+async function abrirEditorRoda(roda) {
+  const nova = !!roda && ehRodaNova(roda.codigo);
+  // roda de antes do update: o planner abre vazio (não lê o código velho); o aviso fica junto do código atual
+  const aviso = roda && ehRodaAntiga(roda.codigo) ? '⚠ Roda de antes do update: monte de novo e clique em "Salvar alterações". ' : '';
+  rodaEdicao = { id: roda ? roda.id : null, codigo: roda && !aviso ? roda.codigo : '' };
+  $('roda-view-titulo').textContent = !roda ? 'Montar uma roda nova' : `Editando: ${roda.titulo}`;
   $('roda-ed-nome').value = roda ? roda.titulo : '';
   $('roda-ed-atualizar').style.display = roda ? '' : 'none';
   $('roda-ed-salvar').textContent = roda ? 'Salvar como nova' : 'Salvar roda';
-  $('roda-ed-status').textContent = nova
+  $('roda-ed-status').textContent = aviso + (nova
     ? 'Monte a roda abaixo: clique na fatia e use os botões (dois cliques enche, botão direito enche/esvazia); gemas em "Configure Vessels". O código é acompanhado sozinho.'
-    : 'Monte a roda abaixo (clique na fatia e use os botões, ou botão direito para preencher). O código é acompanhado sozinho.';
+    : 'Monte a roda abaixo (clique na fatia e use os botões, ou botão direito para preencher); as gemas ficam em "Vessels e gemas". O código é acompanhado sozinho.');
   $('roda-editor-barra').style.display = '';
   $('roda-view-box').style.display = '';
   $('roda-view-box').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   await mostrarRoda($('roda-view'), rodaEdicao.codigo, { editavel: true, nova, aoMudar: (c) => {
     if (!rodaEdicao) return;
     rodaEdicao.codigo = c;
-    $('roda-ed-status').textContent = `Código atual: ${codigoCurto(c)}`;
+    $('roda-ed-status').textContent = `${aviso}Código atual: ${codigoCurto(c)}`;
   } });
 }
 $('roda-montar').addEventListener('click', () => abrirEditorRoda(null));
@@ -459,24 +486,25 @@ $('roda-ed-atualizar').addEventListener('click', async () => {
   await montarRodasConfig();
 });
 
-// ---------- menu Wheel of Destiny: o planner novo inteiro, com "Salvar nas minhas rodas" ----------
+// ---------- menu Wheel of Destiny: o planner oficial do tibia.com inteiro, com "Salvar nas minhas rodas" ----------
 // a caixa isolada não guarda nada; o último código fica no localStorage do app para a roda voltar como estava
 let WOD_CODIGO = '';
 async function abrirWod() {
   if ($('wod-view').querySelector('iframe')) return;   // já aberto: mantém o que está sendo montado
   let ultimo = '';
   try { ultimo = localStorage.getItem('zt-wod-ultimo') || ''; } catch (e) { /* sem localStorage: começa vazia */ }
-  await mostrarRoda($('wod-view'), ultimo, { editavel: true, nova: true, aoMudar: (c) => {
+  if (ehRodaNova(ultimo)) ultimo = '';   // o menu é sempre o planner oficial: um código "W26." (do Optimizer) não abre nele
+  await mostrarRoda($('wod-view'), ultimo, { editavel: true, aoMudar: (c) => {
     WOD_CODIGO = c;
     try { localStorage.setItem('zt-wod-ultimo', c); } catch (e) { /* só conveniência */ }
   } });
 }
-// abre um código (ex.: a roda calculada pelo Optimizer) no planner do menu, no lugar da roda que estava aberta
+// abre um código no planner do menu, no lugar da roda que estava aberta (a roda do Optimizer, "W26.", abre no planner da comunidade)
 function abrirRodaNoPlanner(codigo) {
   try { localStorage.setItem('zt-wod-ultimo', codigo); } catch (e) { /* abre assim mesmo, só não lembra */ }
   WOD_CODIGO = '';
   $('wod-view').innerHTML = '';
-  mostrarRoda($('wod-view'), codigo, { editavel: true, nova: true, aoMudar: (c) => {
+  mostrarRoda($('wod-view'), codigo, { editavel: true, aoMudar: (c) => {
     WOD_CODIGO = c;
     try { localStorage.setItem('zt-wod-ultimo', c); } catch (e) { /* só conveniência */ }
   } });

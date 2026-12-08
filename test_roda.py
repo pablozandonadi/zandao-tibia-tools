@@ -19,6 +19,12 @@ class TestCodigo(unittest.TestCase):
         for ruim in ("", "   ", None, "abc", "X0Y2AgDP4jAQA", "K0Y2 AgDP4jAQA", "K0Y2AgDP4jAQA!", "K" * 300, "https://tibia.com/?code=%%%"):
             self.assertIsNone(roda.validar_codigo(ruim), repr(ruim))
 
+    def test_codigo_de_antes_do_update(self):
+        for velho in ("S0Y2AgDP4jAQA", "K0Y2AgDP4jAQA", "M0abcdefgh"):
+            self.assertTrue(roda.de_antes_do_update(velho), velho)
+        for atual in ("K1Y2AgDP7jAAA", "W26.eyJ2b2NhdGlvbiI6InNvcmNlcmVyIn0", "", None, "X0Y2AgDP4jAQA"):
+            self.assertFalse(roda.de_antes_do_update(atual), atual)
+
     def test_vocacao_pela_primeira_letra(self):
         for letra, voc in (("K", "Knight"), ("P", "Paladin"), ("S", "Sorcerer"), ("D", "Druid"), ("M", "Monk")):
             self.assertEqual(roda.vocacao_do_codigo(letra + "0Y2AgDP4jAQA"), voc)
@@ -136,47 +142,88 @@ class TestArquivosDoPlanner(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.pasta = os.path.join(self.tmp.name, "cache_roda")
+        self.resumos = os.path.join(self.tmp.name, "resumos.json")
         self.baixados = []
+        self.conteudo = b"createModule runWodPlanner SmallPerkInfos jQuery"   # tem o marcador que cada arquivo precisa ter
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def _baixar(self, url):
         self.baixados.append(url)
-        return b"createModule runWodPlanner SmallPerkInfos jQuery"   # tem o marcador que cada arquivo precisa ter
+        return self.conteudo
 
-    def test_baixa_uma_vez_e_usa_o_cache(self):
-        r = roda.arquivos_planner(self.pasta, self._baixar)
+    def _versao_velha(self):
+        with open(os.path.join(self.pasta, "versao.txt"), "w", encoding="utf-8") as f:
+            f.write("2026-01-01")
+
+    def test_baixa_uma_vez_e_usa_o_cache_sem_conferir_de_novo(self):
+        r = roda.arquivos_planner(self.pasta, self._baixar, self.resumos)
         self.assertTrue(r["ok"])
         self.assertEqual(set(r["arquivos"]), set(roda.ARQUIVOS))
         self.assertEqual(len(self.baixados), len(roda.ARQUIVOS))
         self.assertTrue(all(u.startswith("https://static.tibia.com/") for u in self.baixados))
-        roda.arquivos_planner(self.pasta, self._baixar)
-        self.assertEqual(len(self.baixados), len(roda.ARQUIVOS))      # segunda vez: tudo do cache
-
-    def test_cache_velho_e_sem_internet_usa_o_que_tem(self):
-        roda.arquivos_planner(self.pasta, self._baixar)
-        velho = time.time() - roda.VALIDADE - 10
+        velho = time.time() - 400 * 24 * 3600   # mesmo com a cópia muito velha: só baixa quando a versão do app muda
         for nome in roda.ARQUIVOS:
             os.utime(os.path.join(self.pasta, nome), (velho, velho))
+        r = roda.arquivos_planner(self.pasta, self._baixar, self.resumos)
+        self.assertFalse(r["mudou"])
+        self.assertEqual(len(self.baixados), len(roda.ARQUIVOS))
+
+    def test_versao_nova_do_app_baixa_de_novo_e_esquece_os_resumos_velhos(self):
+        roda.arquivos_planner(self.pasta, self._baixar, self.resumos)
+        roda.resumo_guardar("S1Y2AgDP4jAQA", [{"titulo": "Dedication Perks", "linhas": ["Hit Points", "+100"]}], self.resumos)
+        w26 = "W26." + "eyJ2b2NhdGlvbiI6InNvcmNlcmVyIn0"   # {"vocation":"sorcerer"}
+        roda.resumo_guardar(w26, [{"titulo": "Dedication Perks", "linhas": ["Hit Points", "+100"]}], self.resumos)
+        roda.resumo_guardar("S0Y2AgDP4jAQA", [{"titulo": "Dedication Perks", "linhas": ["Hit Points", "+90"]}], self.resumos)
+        self._versao_velha()
+        self.conteudo = b"createModule runWodPlanner SmallPerkInfos jQuery // roda nova"
+        r = roda.arquivos_planner(self.pasta, self._baixar, self.resumos)
+        self.assertTrue(r["mudou"])
+        self.assertIn("roda nova", r["arquivos"]["skillgrid.js"])
+        self.assertIsNone(roda.resumo_obter("S1Y2AgDP4jAQA", self.resumos))   # calculado com o planner velho: sai
+        self.assertIsNotNone(roda.resumo_obter(w26, self.resumos))            # a prévia da comunidade é outro planner
+        self.assertIsNotNone(roda.resumo_obter("S0Y2AgDP4jAQA", self.resumos))  # de antes do update: não dá para recalcular
+        with open(os.path.join(self.pasta, "versao.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), roda.VERSAO_PLANNER)
+
+    def test_versao_nova_e_sem_internet_usa_o_que_tem_e_tenta_depois(self):
+        roda.arquivos_planner(self.pasta, self._baixar, self.resumos)
+        self._versao_velha()
 
         def sem_internet(url):
             raise OSError("sem internet")
-        r = roda.arquivos_planner(self.pasta, sem_internet)
+        r = roda.arquivos_planner(self.pasta, sem_internet, self.resumos)
         self.assertTrue(r["ok"])
+        self.assertFalse(r["mudou"])
         self.assertIn("skillgrid.js", r["arquivos"])
+        r = roda.arquivos_planner(self.pasta, self._baixar, self.resumos)   # voltou a internet: agora troca
+        self.assertTrue(r["mudou"])
+
+    def test_nao_mistura_arquivo_novo_com_velho(self):
+        roda.arquivos_planner(self.pasta, self._baixar, self.resumos)
+        self._versao_velha()
+        chamadas = []
+
+        def cai_no_meio(url):
+            chamadas.append(url)
+            if len(chamadas) > 1:
+                raise OSError("caiu")
+            return b"createModule runWodPlanner SmallPerkInfos jQuery // novo"
+        r = roda.arquivos_planner(self.pasta, cai_no_meio, self.resumos)
+        self.assertTrue(all("novo" not in t for t in r["arquivos"].values()))
 
     def test_recusa_pagina_de_erro_no_lugar_do_script(self):
         def pagina_de_verificacao(url):
             return b"<html>Just a moment... verificando seu navegador</html>"
-        r = roda.arquivos_planner(self.pasta, pagina_de_verificacao)
+        r = roda.arquivos_planner(self.pasta, pagina_de_verificacao, self.resumos)
         self.assertFalse(r["ok"])
         self.assertEqual(os.listdir(self.pasta), [])      # nada foi guardado
 
     def test_sem_cache_e_sem_internet_avisa(self):
         def sem_internet(url):
             raise OSError("sem internet")
-        r = roda.arquivos_planner(self.pasta, sem_internet)
+        r = roda.arquivos_planner(self.pasta, sem_internet, self.resumos)
         self.assertFalse(r["ok"])
         self.assertIn("internet", r["erro"].lower())
 

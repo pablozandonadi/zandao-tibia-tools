@@ -34,7 +34,10 @@ FORMATO = "zandao-tibia-tools-rodas"
 
 STATIC = "https://static.tibia.com/"
 HEADERS = {"User-Agent": "ZandaoTibiaTools/1.0 (+desktop app)"}
-VALIDADE = 30 * 24 * 3600
+# Versão dos arquivos do planner que o app usa. A cópia de cada PC só é baixada de novo quando este valor muda: quando o
+# tibia.com trocar a roda, o usuário avisa e a versão sobe aqui (sem checagem automática). 2026-12-08: roda do update
+# de inverno (vessels), o planner passou a exigir a caixa dos vessels.
+VERSAO_PLANNER = "2026-12-08"
 # nome local -> endereço no static.tibia.com
 ARQUIVOS = {
     "skillgrid.js": "javascripts/wheelofdestiny/skillgrid.js",
@@ -50,6 +53,9 @@ _CODIGO_NA_URL = re.compile(r"code=([-_.~a-zA-Z0-9]+)")
 _CODIGO = re.compile(r"^[-_.~a-zA-Z0-9]{8,256}$")
 _W26_NA_URL = re.compile(r"build=(W26\.[-_a-zA-Z0-9]+)")
 _W26 = re.compile(r"^W26\.[-_a-zA-Z0-9]{16,20000}$")
+# código do planner do tibia.com de antes da roda nova (08/12/2026): vocação + "0" (os de agora têm "1"). O planner atual
+# não lê mais; o resumo guardado dele continua valendo para as hunts que usaram a roda velha.
+_ANTES_DO_UPDATE = re.compile(r"^[KPSDM]0")
 SITE_INVERNO = "https://tibia-destiny-winter-workbench.palescone.chatgpt.site/"
 PAGINA_INVERNO = os.path.join(BASE_DIR, "cache_roda_inverno.html")
 VALIDADE_INVERNO = 24 * 3600   # prévia: o site muda com frequência
@@ -84,6 +90,11 @@ def validar_codigo(txt):
     if not _CODIGO.match(t) or t[0] not in VOCACOES:
         return None
     return t
+
+
+def de_antes_do_update(codigo):
+    """True para um código do planner de antes da roda nova (08/12/2026), que o planner do tibia.com não abre mais."""
+    return isinstance(codigo, str) and bool(_ANTES_DO_UPDATE.match(codigo))
 
 
 def vocacao_do_codigo(codigo):
@@ -308,37 +319,76 @@ def _baixar(url):
         return r.read()
 
 
-def arquivos_planner(pasta=None, baixar=None):
-    """{"ok": True, "arquivos": {nome: texto}} com os arquivos do planner (cache de 30 dias; sem internet usa o velho).
-    {"ok": False, "erro": ...} se faltar algum e não der para baixar."""
+def _esquecer_resumos_do_planner(caminho=None):
+    """O planner do tibia.com mudou: os resumos que ele calculou ficaram velhos e saem (ele calcula de novo).
+
+    Ficam os "W26." (outro planner) e os de antes do update da roda, que o planner atual não sabe recalcular."""
+    caminho = caminho or RESUMO_PATH
+    with _trava:
+        try:
+            with open(caminho, "r", encoding="utf-8") as f:
+                dados = json.load(f)
+        except (OSError, json.JSONDecodeError):
+            return
+        if not isinstance(dados, dict):
+            return
+        ficam = {k: v for k, v in dados.items() if k.startswith("W26.") or de_antes_do_update(k)}
+        if len(ficam) == len(dados):
+            return
+        tmp = caminho + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(ficam, f, ensure_ascii=False)
+        os.replace(tmp, caminho)
+
+
+def arquivos_planner(pasta=None, baixar=None, resumos=None):
+    """{"ok": True, "arquivos": {nome: texto}, "mudou": bool} com os arquivos do planner oficial.
+
+    Cada PC guarda uma cópia (cache_roda/) e só baixa de novo quando VERSAO_PLANNER muda (versao.txt da cópia é outro).
+    Ao trocar de versão, os resumos calculados com o planner velho saem do cache (mudou=True). Se o download falhar,
+    usa a cópia velha e tenta de novo na próxima vez. {"ok": False, "erro": ...} se faltar arquivo e não der para baixar."""
     pasta = pasta or PASTA_CACHE
     baixar = baixar or _baixar
-    arquivos, faltando = {}, []
+    marca = os.path.join(pasta, "versao.txt")
+    arquivos, faltando, mudou = {}, [], False
     with _trava:
         os.makedirs(pasta, exist_ok=True)
-        for nome, rel in ARQUIVOS.items():
-            caminho = os.path.join(pasta, nome)
-            existe = os.path.isfile(caminho)
-            velho = not existe or time.time() - os.path.getmtime(caminho) > VALIDADE
-            if velho:
-                try:
+        try:
+            with open(marca, "r", encoding="utf-8") as f:
+                versao = f.read().strip()
+        except OSError:
+            versao = ""
+        if versao != VERSAO_PLANNER:
+            novos = {}
+            try:
+                for nome, rel in ARQUIVOS.items():
                     dados = baixar(STATIC + rel)
                     if MARCADORES[nome].encode("utf-8") not in dados:
                         raise ValueError(f"{nome}: conteúdo inesperado")
-                    tmp = caminho + ".tmp"
+                    novos[nome] = dados
+            except Exception:
+                novos = {}   # tudo ou nada: não mistura arquivo novo com velho; fica com a cópia velha, se houver
+            if novos:
+                for nome, dados in novos.items():
+                    tmp = os.path.join(pasta, nome + ".tmp")
                     with open(tmp, "wb") as f:
                         f.write(dados)
-                    os.replace(tmp, caminho)
-                except Exception:
-                    pass  # cai no arquivo velho, se houver
+                    os.replace(tmp, os.path.join(pasta, nome))
+                with open(marca, "w", encoding="utf-8") as f:
+                    f.write(VERSAO_PLANNER)
+                mudou = True   # versão nova: os resumos guardados eram do planner velho
+        for nome in ARQUIVOS:
+            caminho = os.path.join(pasta, nome)
             if os.path.isfile(caminho):
                 with open(caminho, "r", encoding="utf-8-sig") as f:
                     arquivos[nome] = f.read()
             else:
                 faltando.append(nome)
+    if mudou:
+        _esquecer_resumos_do_planner(resumos)
     if faltando:
         return {"ok": False, "erro": "Não consegui baixar o planner da roda do tibia.com. Confira a internet e tente de novo."}
-    return {"ok": True, "arquivos": arquivos}
+    return {"ok": True, "arquivos": arquivos, "mudou": mudou}
 
 
 def pagina_inverno(caminho=None, baixar=None):

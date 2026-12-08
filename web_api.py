@@ -1240,6 +1240,8 @@ class API:
         r = roda.obter(id_)
         if not r:
             return {"ok": False, "erro": "Roda não encontrada."}
+        if roda.de_antes_do_update(r["codigo"]):
+            return {"ok": False, "erro": "Essa roda é de antes do update da roda: monte de novo no 🛠 Editar, salve e copie de novo."}
         codigo = roda.codigo_twitch(r, roda.resumo_obter(r["codigo"]))
         if not codigo:
             return {"ok": False, "erro": "Não consegui ler os bônus dessa roda. Abra no 👁 Ver uma vez e tente de novo."}
