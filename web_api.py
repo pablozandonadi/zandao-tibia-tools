@@ -1240,8 +1240,6 @@ class API:
         r = roda.obter(id_)
         if not r:
             return {"ok": False, "erro": "Roda não encontrada."}
-        if roda.de_antes_do_update(r["codigo"]):
-            return {"ok": False, "erro": "Essa roda é de antes do update da roda: monte de novo no 🛠 Editar, salve e copie de novo."}
         codigo = roda.codigo_twitch(r, roda.resumo_obter(r["codigo"]))
         if not codigo:
             return {"ok": False, "erro": "Não consegui ler os bônus dessa roda. Abra no 👁 Ver uma vez e tente de novo."}
@@ -1253,10 +1251,6 @@ class API:
     def roda_arquivos(self):
         """Os arquivos do planner da roda (baixados do tibia.com na primeira vez; ver roda.py)."""
         return roda.arquivos_planner()
-
-    def roda_pagina_inverno(self):
-        """A página do planner da roda nova (update de inverno), baixada do site da comunidade (ver roda.py)."""
-        return roda.pagina_inverno()
 
     def hunt_icones_charms(self):
         """{nome do charm: URL do ícone na TibiaWiki}; {} sem internet e sem cache (a tela mostra só o nome)."""

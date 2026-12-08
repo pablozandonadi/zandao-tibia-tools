@@ -7,9 +7,8 @@ e escolhe qual usou em cada hunt.
 - O código do planner: 1ª letra = vocação (K, P, S, D, M) e o resto é o conteúdo da roda (formato do próprio planner).
 - A visualização usa o planner do próprio tibia.com: cada PC baixa os arquivos dele (static.tibia.com) na primeira vez e
   guarda em cache_roda/. Nada disso vai para o GitHub nem para o instalador.
-- Roda nova (update de inverno 2026, com vessels e gemas): código "W26." + JSON em base64url ({"vocation", "points", ...}).
-  Ela abre no planner da comunidade (SITE_INVERNO, prévia não oficial). O código dele não tem licença, então só a página
-  (index.html) é baixada por cada PC (cache_roda_inverno.html, 1 dia); os scripts e imagens vêm do próprio site.
+- Código "W26." + JSON em base64url ({"vocation", "points", ...}): o formato que o Optimizer gerava (pontos de cada fatia, na
+  ordem da prévia da comunidade). Continua aceito; a tela converte para o planner oficial ao abrir (web/roda.js).
 """
 
 import base64
@@ -29,7 +28,7 @@ BASE_DIR = data_dir()
 RODAS_PATH = os.path.join(BASE_DIR, "rodas.json")
 PASTA_CACHE = os.path.join(BASE_DIR, "cache_roda")
 RESUMO_PATH = os.path.join(BASE_DIR, "cache_roda_resumo.json")
-VERSAO_RESUMO = 2   # 2: uma linha por elemento do planner (nome, valor, nome, valor...)
+VERSAO_RESUMO = 3   # 2: uma linha por elemento do planner; 3: tudo refeito no planner oficial (a roda W26 era da prévia)
 FORMATO = "zandao-tibia-tools-rodas"
 
 STATIC = "https://static.tibia.com/"
@@ -53,13 +52,6 @@ _CODIGO_NA_URL = re.compile(r"code=([-_.~a-zA-Z0-9]+)")
 _CODIGO = re.compile(r"^[-_.~a-zA-Z0-9]{8,256}$")
 _W26_NA_URL = re.compile(r"build=(W26\.[-_a-zA-Z0-9]+)")
 _W26 = re.compile(r"^W26\.[-_a-zA-Z0-9]{16,20000}$")
-# código do planner do tibia.com de antes da roda nova (08/12/2026): vocação + "0" (os de agora têm "1"). O planner atual
-# não lê mais; o resumo guardado dele continua valendo para as hunts que usaram a roda velha.
-_ANTES_DO_UPDATE = re.compile(r"^[KPSDM]0")
-SITE_INVERNO = "https://tibia-destiny-winter-workbench.palescone.chatgpt.site/"
-PAGINA_INVERNO = os.path.join(BASE_DIR, "cache_roda_inverno.html")
-VALIDADE_INVERNO = 24 * 3600   # prévia: o site muda com frequência
-_CLOUDFLARE = re.compile(r"<script>(?:(?!</script>).)*__CF\$cv\$params(?:(?!</script>).)*</script>", re.S)
 _trava = threading.Lock()
 
 
@@ -90,11 +82,6 @@ def validar_codigo(txt):
     if not _CODIGO.match(t) or t[0] not in VOCACOES:
         return None
     return t
-
-
-def de_antes_do_update(codigo):
-    """True para um código do planner de antes da roda nova (08/12/2026), que o planner do tibia.com não abre mais."""
-    return isinstance(codigo, str) and bool(_ANTES_DO_UPDATE.match(codigo))
 
 
 def vocacao_do_codigo(codigo):
@@ -320,25 +307,13 @@ def _baixar(url):
 
 
 def _esquecer_resumos_do_planner(caminho=None):
-    """O planner do tibia.com mudou: os resumos que ele calculou ficaram velhos e saem (ele calcula de novo).
-
-    Ficam os "W26." (outro planner) e os de antes do update da roda, que o planner atual não sabe recalcular."""
-    caminho = caminho or RESUMO_PATH
+    """O planner do tibia.com mudou: os resumos que ele calculou ficaram velhos e saem (ele calcula de novo ao abrir a roda).
+    Vale também para um código antigo: o planner converte sozinho para a roda atual."""
     with _trava:
         try:
-            with open(caminho, "r", encoding="utf-8") as f:
-                dados = json.load(f)
-        except (OSError, json.JSONDecodeError):
-            return
-        if not isinstance(dados, dict):
-            return
-        ficam = {k: v for k, v in dados.items() if k.startswith("W26.") or de_antes_do_update(k)}
-        if len(ficam) == len(dados):
-            return
-        tmp = caminho + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(ficam, f, ensure_ascii=False)
-        os.replace(tmp, caminho)
+            os.remove(caminho or RESUMO_PATH)
+        except OSError:
+            pass
 
 
 def arquivos_planner(pasta=None, baixar=None, resumos=None):
@@ -389,31 +364,3 @@ def arquivos_planner(pasta=None, baixar=None, resumos=None):
     if faltando:
         return {"ok": False, "erro": "Não consegui baixar o planner da roda do tibia.com. Confira a internet e tente de novo."}
     return {"ok": True, "arquivos": arquivos, "mudou": mudou}
-
-
-def pagina_inverno(caminho=None, baixar=None):
-    """{"ok": True, "html", "site"}: a página do planner da roda nova, pronta para o iframe (com <base> apontando para o site,
-    para os scripts e imagens virem de lá, e sem o script de verificação da Cloudflare, que quebra fora do site).
-    Cache de 1 dia; sem internet usa a página velha. {"ok": False, "erro"} se não houver nenhuma."""
-    caminho = caminho or PAGINA_INVERNO
-    baixar = baixar or _baixar
-    with _trava:
-        velho = not os.path.isfile(caminho) or time.time() - os.path.getmtime(caminho) > VALIDADE_INVERNO
-        if velho:
-            try:
-                dados = baixar(SITE_INVERNO)
-                if b'id="codes"' not in dados or b"presets.js" not in dados:
-                    raise ValueError("página inesperada")
-                tmp = caminho + ".tmp"
-                with open(tmp, "wb") as f:
-                    f.write(dados)
-                os.replace(tmp, caminho)
-            except Exception:
-                pass  # cai na página velha, se houver
-        try:
-            with open(caminho, "r", encoding="utf-8") as f:
-                html = f.read()
-        except OSError:
-            return {"ok": False, "erro": "Não consegui baixar o planner da roda nova. Confira a internet e tente de novo."}
-    html = _CLOUDFLARE.sub("", html).replace("<head>", f'<head><base href="{SITE_INVERNO}">', 1)
-    return {"ok": True, "html": html, "site": SITE_INVERNO}

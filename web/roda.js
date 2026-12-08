@@ -5,75 +5,22 @@
 // Usa do index.html: api (pywebview) e esc().
 let RODA_ARQ = null;       // arquivos do planner (texto), lidos uma vez por sessão (a cópia do PC só troca quando o app sobe a versão; ver roda.py)
 const RODA_URL_OFICIAL = 'https://www.tibia.com/community/?subtopic=wheelofdestinyplanner&code=';
-// código "W26.…" (o formato que o Optimizer gera): só abre no planner da comunidade (prévia não oficial; ver roda.py).
-// Todo o resto (montar, editar, o menu Wheel of Destiny) usa o planner oficial do tibia.com.
-const RODA_SITE_NOVA = 'https://tibia-destiny-winter-workbench.palescone.chatgpt.site/';
+// código "W26.…": o formato que o Optimizer gerava (pontos de cada fatia, na ordem da prévia da comunidade). Não abre em
+// planner nenhum: a roda é montada no planner oficial a partir dos pontos (W26_OFICIAL = a fatia oficial de cada posição).
 const ehRodaNova = (codigo) => /^W26\./.test(codigo || '');
-// código do planner do tibia.com de antes do update da roda (08/12/2026): o planner atual não lê mais (ver roda.py)
-const ehRodaAntiga = (codigo) => /^[KPSDM]0/.test(codigo || '');
-const AVISO_RODA_ANTIGA = 'Esta roda é de antes do update da roda (08/12/2026) e o planner do tibia.com não lê mais o código dela: em Configurações › Minhas rodas, clique em 🛠 Editar, monte de novo e salve.';
-let RODA_NOVA_HTML = null; // a página do planner novo, baixada uma vez por sessão
-const linkRoda = (codigo) => (ehRodaNova(codigo) ? RODA_SITE_NOVA + '#build=' + codigo : RODA_URL_OFICIAL + encodeURIComponent(codigo));
-
-// Ponte que vai no fim da página do planner novo (roda depois dos scripts dele, dentro da caixa isolada): carrega o código,
-// avisa o app do código atual e do resumo (para o Combat Stats) e repassa o que a caixa não consegue fazer sozinha (copiar, avisos).
-// soRoda: só o desenho da roda (sem vocação, Code, vessels, seleção e resumo), para mostrar uma roda calculada pelo Optimizer
-const ponteRodaNova = (codigo, editavel, soRoda = false) => `<style>
-  header { display: none !important; }
-  dialog[open] { position: fixed; top: 12px; margin: 0 auto; }
-  body.leitura .vocRow, body.leitura .sector-selection .actions, body.leitura #gemActions,
-  body.leitura .codes-panel .code-row:nth-of-type(2) { display: none !important; }
-  body.so-roda .classicSettings, body.so-roda #codes, body.so-roda #content > .card, body.so-roda .layout > .left,
-  body.so-roda footer { display: none !important; }
-  body.so-roda .layout { display: block; }
-  body.so-roda main { padding: 4px; }
-</style><script>(function () {
-  var CODIGO = ${JSON.stringify(codigo || '').replace(/</g, '\\u003c')}, EDITAVEL = ${editavel ? 'true' : 'false'}, SITE = document.baseURI;
-  if (${soRoda ? 'true' : 'false'}) document.body.classList.add('so-roda');
-  function avisar(o) { parent.postMessage(Object.assign({ fonte: 'roda' }, o), '*'); }
-  var $q = function (s) { return document.querySelector(s); };
-  if (!$q('[data-code-export]') || typeof BASE === 'undefined') { avisar({ tipo: 'erro', msg: 'o planner da roda nova não carregou' }); return; }
-  window.onerror = function (m) { avisar({ tipo: 'erro', msg: String(m) }); };
-  if (!EDITAVEL) document.body.classList.add('leitura');
-  // a caixa isolada não tem área de transferência: quem copia é o app ("Copy Full URL" sai como about:srcdoc, vira o link do site)
-  try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: function (t) {
-    avisar({ tipo: 'copiar', texto: String(t).replace(/^about:srcdoc/, SITE) }); return Promise.resolve(); } } }); } catch (e) {}
-  // os avisos (toast) e as janelas do planner ficam no topo da caixa, que é alta: o app mostra o aviso e rola até a janela
-  new MutationObserver(function () { var t = ($q('#toast').textContent || '').trim(); if (t && EDITAVEL && !/preset loaded/i.test(t)) avisar({ tipo: 'aviso', texto: t }); })
-    .observe($q('#toast'), { childList: true, characterData: true, subtree: true });
-  new MutationObserver(function () { if ($q('#dialog').open) avisar({ tipo: 'rolar' }); }).observe($q('#dialog'), { attributes: true });
-  if (CODIGO) { $q('[data-code-import]').value = CODIGO; $q('[data-load-code]').click(); }
-  var VALOR = /^([+-]?[0-9][0-9,]*([.][0-9]+)?%?|Locked|Stage [0-9]|[IVX]+)$/, ROM = ['', 'I', 'II', 'III', 'IV', 'V'];
-  // "Perks Summary" no formato do resumo do planner oficial (nome, valor, nome, valor...), que o Combat Stats já entende
-  function lerResumo() {
-    var voc = ($q('[name=vocation]:checked') || {}).value, conv = (BASE.convictions || {})[voc] || [];
-    return [].map.call(document.querySelectorAll('.summaryGrid > section'), function (sec) {
-      var linhas = [];
-      sec.querySelectorAll('tr').forEach(function (tr) {
-        var td = tr.querySelectorAll('td'); if (td.length < 2) return;
-        var nome = td[0].textContent.trim(), val = td[1].textContent.trim(), m;
-        if (nome === 'Unlocked') { nome = 'Vessels unlocked'; val = val.split('/')[0].trim(); }
-        else if ((m = /^Stage (I{1,3})$/.exec(val))) val = 'Stage ' + m[1].length;
-        else if ((m = /^([0-9]+) filled$/.exec(val))) {   // conviction: N fatias cheias com o mesmo perk
-          var p = conv.find(function (x) { return x.name === nome; }), n = +m[1], d = p && /^([+-][0-9.]+)(%?)/.exec(p.description || '');
-          val = /^Augmented /.test(nome) ? ROM[Math.min(n, 5)] : d ? (d[1][0] === '-' ? '-' : '+') + (+(Math.abs(parseFloat(d[1])) * n).toFixed(2)) + d[2] : '';
-        } else if (nome === 'Hit Points / Mana / Capacity') { var v = val.replace(/ each$/, ''); linhas.push('Hit Points', v, 'Mana', v, 'Capacity', v); return; }
-        if (!nome || !val || nome === 'Promotion Points') return;
-        if (VALOR.test(val)) linhas.push(nome, val); else if (val !== '—' && !/pending/i.test(val)) linhas.push(nome + ': ' + val);
-      });
-      return { titulo: ((sec.querySelector('h3') || {}).textContent || '').trim(), linhas: linhas };
-    });
-  }
-  // o body do site ocupa a janela inteira (cresceria junto com a caixa): mede pelo fim do <main>; 0 = caixa escondida (outra aba)
-  var MAIN = $q('main') || document.body, ultimo = '', ultimaAltura = 0;
-  function altura() { var b = MAIN.getBoundingClientRect().bottom; return b > 0 ? Math.ceil(b + window.scrollY) + 24 : 0; }
-  setInterval(function () {
-    var h = altura(), c = ($q('[data-code-export]') || {}).value || '';
-    if (h && h !== ultimaAltura) { ultimaAltura = h; avisar({ tipo: 'altura', altura: h }); }
-    if (/^W26[.]/.test(c) && c !== ultimo) { ultimo = c; avisar({ tipo: 'codigo', codigo: c }); setTimeout(function () { avisar({ tipo: 'resumo', codigo: c, secoes: lerResumo() }); }, 300); }
-  }, 400);
-  setTimeout(function () { ultimaAltura = altura(); avisar({ tipo: 'pronto', altura: ultimaAltura || undefined }); }, 300);
-})();</script>`;
+const W26_OFICIAL = [21, 20, 14, 15, 22, 27, 26, 19, 13, 8, 9, 16, 23, 28, 33, 32, 25, 18, 12, 7, 2, 3, 10, 17, 29, 34, 31, 24, 6, 1, 4, 11, 35, 30, 0, 5];
+// {vocacao, pontos: [36, pela fatia oficial]} de um código W26; null se não for um W26 válido
+function pontosDoW26(codigo) {
+  try {
+    const d = JSON.parse(atob(codigo.slice(4).replace(/-/g, '+').replace(/_/g, '/')));
+    const voc = String(d.vocation || '').toLowerCase();
+    if (!['knight', 'paladin', 'sorcerer', 'druid', 'monk'].includes(voc) || !Array.isArray(d.points) || d.points.length !== 36) return null;
+    const pontos = Array(36).fill(0);
+    d.points.forEach((n, k) => { pontos[W26_OFICIAL[k]] = Math.max(0, Math.min(200, Math.floor(+n) || 0)); });
+    return { vocacao: voc, pontos };
+  } catch (e) { return null; }
+}
+const linkRoda = (codigo) => RODA_URL_OFICIAL + encodeURIComponent(codigo);
 
 const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><style>
   html, body { margin: 0; background: #14171c; color: #e8e4d9; font: 13px/1.45 Arial, Helvetica, sans-serif; }
@@ -126,6 +73,10 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
   select { background: #1c2027; color: #e8e4d9; border: 1px solid #555; border-radius: 4px; padding: 3px 4px; max-width: 100%; }
   select:disabled { opacity: .45; }
   @media (max-width: 920px) { #wod-wrapper { display: block; } .resumos { grid-template-columns: 1fr; } }
+  /* só o desenho (a roda calculada pelo Optimizer): a roda e, embaixo, a informação da fatia sob o mouse */
+  body.so-roda #wod-wrapper { display: block; }
+  body.so-roda .cabecalho, body.so-roda #painel-vessels, body.so-roda #painel-selecao, body.so-roda .resumos,
+  body.so-roda #wod-summary-note { display: none !important; }
 </style></head><body>
 <p id="wod-warning" class="nota">Carregando a roda...</p>
 <div id="wod-wrapper" class="hide">
@@ -207,6 +158,29 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
   function avisar(o) { parent.postMessage(Object.assign({ fonte: 'roda' }, o), '*'); }
   window.onerror = function (m) { avisar({ tipo: 'erro', msg: String(m) }); };
   function injetar(texto) { var s = document.createElement('script'); s.text = texto; document.head.appendChild(s); }
+  // monta a roda pelos pontos de cada fatia (a do Optimizer): um motor do planner à parte recebe os pontos de dentro para fora
+  // (a fatia só aceita pontos depois de liberada por uma vizinha cheia) e devolve o código, que o planner da tela importa
+  function montarPelosPontos(m, depois) {
+    createModule().then(function (Mod) {
+      var nome = m.vocacao.charAt(0).toUpperCase() + m.vocacao.slice(1);
+      var p = new Mod.SkillwheelPlanner(Mod.EActiveVocation[nome]), falta = m.pontos.slice(), andou = true;
+      while (andou) {
+        andou = false;
+        var sk = p.getSkillParameters();
+        for (var i = 0; i < sk.size(); i++) {
+          var f = sk.get(i), n = f.id.value;   // f.id é a fatia (enum do motor); .value é o número dela (0 a 35)
+          if (f.unlocked && falta[n] > 0) { p.addToSkill(f.id, falta[n]); falta[n] = 0; andou = true; }
+        }
+        if (sk.delete) sk.delete();
+      }
+      var codigo = p.getCode(), sobrou = falta.reduce(function (a, b) { return a + b; }, 0);
+      p.delete();
+      if (sobrou) avisar({ tipo: 'aviso', texto: sobrou + ' pontos ficaram de fora da roda: fatias sem caminho até o centro.' });
+      document.getElementById('wod-code-input').value = codigo;
+      document.getElementById('wod-code-import').click();
+      depois();
+    }).catch(function (err) { avisar({ tipo: 'erro', msg: 'não consegui montar a roda (' + (err && err.message || err) + ')' }); });
+  }
   window.addEventListener('message', function (e) {
     var d = e.data;
     if (!d || d.tipo !== 'iniciar') return;
@@ -219,6 +193,7 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
       document.getElementById('wod-selection-box').innerHTML = montarPainel('wod-selection-box', true);
       document.getElementById('wod-information-box').innerHTML = montarPainel('wod-information-box', false);
       if (!d.editavel) document.body.classList.add('leitura');   // só ver: esconde a vocação e a Seleção (botões, gemas)
+      if (d.soRoda) document.body.classList.add('so-roda');
       injetar(d.jquery); injetar(d.skillgrid); injetar(d.planner);
       var textos = 'data:application/json;charset=utf-8;base64,' + btoa(unescape(encodeURIComponent(d.strings)));
       runWodPlanner(textos, { warning: 'wod-warning', wrapper: 'wod-wrapper', vocationRadio: 'wod-vocation', reqPoints: 'wod-reqpoints', limitPoints: 'wod-limitpoints',
@@ -233,7 +208,7 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
         var pronto = !document.getElementById('wod-wrapper').classList.contains('hide');
         if (pronto) {
           clearInterval(espera);
-          if (d.codigo) {   // sem código (roda nova ou de antes do update): o planner começa vazio
+          if (!d.montar && d.codigo) {   // sem código: o planner começa vazio (o tibia.com converte sozinho um código de antes do update)
             document.getElementById('wod-code-input').value = d.codigo;
             document.getElementById('wod-code-import').click();
           }
@@ -252,11 +227,14 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
               return { titulo: (t ? t.innerText : k).trim(), linhas: linhas };
             });
           };
-          var ultimo = '';   // avisa o app do código atual sempre que ele muda (montar/editar a roda)
-          setInterval(function () {
-            var c = (document.getElementById('wod-code').textContent || document.getElementById('wod-code-mobile').textContent || '').trim();
-            if (c && c !== ultimo) { ultimo = c; avisar({ tipo: 'codigo', codigo: c }); setTimeout(function () { avisar({ tipo: 'resumo', codigo: c, secoes: lerResumo() }); }, 900); }
-          }, 400);
+          var ultimo = '';   // avisa o app do código atual sempre que ele muda (montar/editar a roda); montando pelos pontos, só depois de montada
+          var acompanhar = function () {
+            setInterval(function () {
+              var c = (document.getElementById('wod-code').textContent || document.getElementById('wod-code-mobile').textContent || '').trim();
+              if (c && c !== ultimo) { ultimo = c; avisar({ tipo: 'codigo', codigo: c }); setTimeout(function () { avisar({ tipo: 'resumo', codigo: c, secoes: lerResumo() }); }, 900); }
+            }, 400);
+          };
+          if (d.montar) montarPelosPontos(d.montar, acompanhar); else acompanhar();
           setTimeout(function () { avisar({ tipo: 'pronto', codigo: (document.getElementById('wod-code').textContent || '').trim(), altura: alturaConteudo() }); }, 400);
         } else if (tentativas > 80) {
           clearInterval(espera);
@@ -270,34 +248,28 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
 </script></body></html>`;
 
 // cria o visualizador dentro de `alvo` (um elemento). Resolve true quando a roda aparece, false se caiu no plano B.
-// nova = planner da comunidade (só para os códigos "W26." do Optimizer); o padrão é o planner oficial do tibia.com
-async function mostrarRoda(alvo, codigo, { editavel = false, aoMudar = null, aoResumo = null, nova = ehRodaNova(codigo), soRoda = false } = {}) {
+// montar = {vocacao, pontos: [36, pela fatia oficial]}: a roda é montada pelos pontos (a do Optimizer), não por um código; um código
+// "W26." também vira pontos. soRoda: só o desenho e a informação da fatia (sem vocação, seleção, vessels e resumos).
+async function mostrarRoda(alvo, codigo, { editavel = false, aoMudar = null, aoResumo = null, soRoda = false, montar = null } = {}) {
   // por padrão guarda o resumo do planner e mostra embaixo da roda as revelações, augments e gemas com as bolinhas
   if (!aoResumo) aoResumo = (c, s) => { guardarResumoRoda(c, s); mostrarPontosRoda(alvo, s); };
-  if (!nova && ehRodaAntiga(codigo)) {
-    if (!editavel) { alvo.innerHTML = `<div class="dica">⚠ ${esc(AVISO_RODA_ANTIGA)}</div>`; return false; }
-    codigo = '';   // editar: o planner começa vazio para montar de novo
+  const original = !montar && ehRodaNova(codigo) ? codigo : null;   // W26: o resumo também fica guardado com o código antigo
+  if (original) {
+    montar = pontosDoW26(codigo);
+    if (!montar) { alvo.innerHTML = planoBRoda(codigo, 'Não consegui ler esse código da roda.'); return false; }
   }
   alvo.innerHTML = '<div class="dica">Carregando a roda...</div>';
-  let pagina = RODA_IFRAME_HTML;
-  if (nova) {
-    if (!RODA_NOVA_HTML) {
-      const r = await api.roda_pagina_inverno();
-      if (!r.ok) { alvo.innerHTML = planoBRoda(codigo, r.erro); return false; }
-      RODA_NOVA_HTML = r.html;
-    }
-    const ponte = ponteRodaNova(codigo, editavel, soRoda);
-    pagina = RODA_NOVA_HTML.includes('</body>') ? RODA_NOVA_HTML.replace('</body>', () => ponte + '</body>') : RODA_NOVA_HTML + ponte;
-  } else if (!RODA_ARQ) {
+  if (!RODA_ARQ) {
     const r = await api.roda_arquivos();
     if (!r.ok) { alvo.innerHTML = planoBRoda(codigo, r.erro); return false; }
     RODA_ARQ = r.arquivos;
   }
+  let convertido = null;   // o primeiro código que o planner deu para a roda W26
   return new Promise((resolve) => {
     const frame = document.createElement('iframe');
     frame.className = 'roda-frame';
     frame.setAttribute('sandbox', 'allow-scripts');   // sem allow-same-origin: o código de fora não alcança o app
-    frame.srcdoc = pagina;
+    frame.srcdoc = RODA_IFRAME_HTML;
     let terminou = false;
     const fim = (ok, msg) => {
       if (terminou) return;
@@ -311,12 +283,14 @@ async function mostrarRoda(alvo, codigo, { editavel = false, aoMudar = null, aoR
       if (e.source !== frame.contentWindow || !e.data || e.data.fonte !== 'roda') return;
       const d = e.data;
       if (d.tipo === 'carregado') {
-        frame.contentWindow.postMessage({ tipo: 'iniciar', codigo, editavel, jquery: RODA_ARQ['jquery.js'], skillgrid: RODA_ARQ['skillgrid.js'],
+        frame.contentWindow.postMessage({ tipo: 'iniciar', codigo: montar ? '' : codigo, montar, soRoda, editavel, jquery: RODA_ARQ['jquery.js'], skillgrid: RODA_ARQ['skillgrid.js'],
           planner: RODA_ARQ['planner.js'], strings: RODA_ARQ['strings.json'] }, '*');
       } else if (d.tipo === 'pronto') { if (d.altura) frame.style.height = (d.altura + 8) + 'px'; fim(true); }
       else if (d.tipo === 'altura') frame.style.height = (d.altura + 8) + 'px';
-      else if (d.tipo === 'codigo') { if (aoMudar) aoMudar(d.codigo); }
-      else if (d.tipo === 'resumo') { if (aoResumo) aoResumo(d.codigo, d.secoes); }
+      else if (d.tipo === 'codigo') { if (original && !convertido) convertido = d.codigo; if (aoMudar) aoMudar(d.codigo); }
+      else if (d.tipo === 'resumo') {
+        if (aoResumo) { aoResumo(d.codigo, d.secoes); if (original && d.codigo === convertido) aoResumo(original, d.secoes); }
+      }
       else if (d.tipo === 'copiar') copiarDaRoda(String(d.texto || ''));
       else if (d.tipo === 'aviso') toast(String(d.texto || '').slice(0, 300));
       else if (d.tipo === 'rolar') frame.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -365,8 +339,8 @@ async function mostrarPontosRoda(alvo, secoes) {
 // plano B: sem visualização, mas com o código e o link do planner oficial
 function planoBRoda(codigo, motivo) {
   return `<div class="dica">${esc(motivo || 'Não consegui mostrar a roda.')}</div>
-    <div class="roda-planob"><code>${esc(codigo)}</code>
-      <a class="btn btn-sm" href="${esc(linkRoda(codigo))}" target="_blank" rel="noopener noreferrer">Abrir no ${ehRodaNova(codigo) ? 'site do planner novo' : 'planner do tibia.com'}</a></div>`;
+    <div class="roda-planob"><code>${esc(codigo)}</code>${codigo && !ehRodaNova(codigo)
+      ? `<a class="btn btn-sm" href="${esc(linkRoda(codigo))}" target="_blank" rel="noopener noreferrer">Abrir no planner do tibia.com</a>` : ''}</div>`;
 }
 
 // ---------- cadastro das rodas (Configurações) ----------
@@ -376,7 +350,7 @@ async function carregarRodas() { RODAS = (await api.roda_listar()) || []; return
 const rodaInicial = async (personagem) => (await api.hunt_ultima_roda(personagem || '')) || {};
 const codigoCurto = (c) => (c.length > 16 ? c.slice(0, 16) + '…' : c);
 
-const linhaRodaCfg = (r) => `<div class="roda-nome"><b>${esc(r.titulo)}</b> <span class="chip chip-neutro">${esc(r.vocacao)}</span>${ehRodaNova(r.codigo) ? ' <span class="chip chip-neutro" title="Roda no formato do Optimizer (W26.): abre no planner da comunidade">❄ Optimizer</span>' : ''}${ehRodaAntiga(r.codigo) ? ` <span class="chip chip-bad" title="${esc(AVISO_RODA_ANTIGA)}">⚠ antes do update</span>` : ''} <code class="dim" title="${esc(r.codigo)}">${esc(codigoCurto(r.codigo))}</code></div>
+const linhaRodaCfg = (r) => `<div class="roda-nome"><b>${esc(r.titulo)}</b> <span class="chip chip-neutro">${esc(r.vocacao)}</span>${ehRodaNova(r.codigo) ? ' <span class="chip chip-neutro" title="Código no formato antigo do Optimizer: abre convertido na roda oficial. No 🛠 Editar, clique em Salvar alterações para guardar no formato do tibia.com">❄ Optimizer</span>' : ''} <code class="dim" title="${esc(r.codigo)}">${esc(codigoCurto(r.codigo))}</code></div>
       <div class="acoes"><button class="btn btn-sm" data-roda-ver="${esc(r.id)}">👁 Ver</button><button class="btn btn-sm" data-roda-editar="${esc(r.id)}" title="Abrir a roda para editar">🛠 Editar</button><button class="btn btn-sm" data-roda-twitch="${esc(r.id)}" title="Copia um código para colar na configuração da extensão da Twitch: quem assiste à live passa o mouse e vê os bônus da sua roda">📺 Copiar para a Twitch</button><button class="btn btn-sm" data-roda-renomear="${esc(r.id)}" title="Renomear">✎</button>
         <button class="btn btn-sm btn-danger" data-roda-apagar="${esc(r.id)}" title="Apagar">✕</button></div>`;
 function desenharRodasConfig() {
@@ -412,16 +386,13 @@ $('cfg-rodas').addEventListener('click', async (e) => {
     abrirEditorRoda(roda);
   } else if (d.rodaTwitch) {
     // os bônus vêm do resumo do planner oficial; sem resumo guardado, o planner abre escondido uma vez para calcular
-    if (ehRodaAntiga(roda.codigo)) { toast('Essa roda é de antes do update da roda: monte de novo no 🛠 Editar, salve e copie de novo.', true); return; }
     b.disabled = true;
     toast('Lendo os bônus da roda…');
     try {
-      if (!ehRodaNova(roda.codigo)) {   // roda do planner do tibia.com: se a cópia do planner foi trocada, os bônus são calculados de novo
-        const arq = await api.roda_arquivos();
-        if (arq && arq.ok) {
-          RODA_ARQ = arq.arquivos;
-          if (arq.mudou) Object.keys(RODA_RESUMO).forEach((c) => { if (!ehRodaNova(c) && !ehRodaAntiga(c)) delete RODA_RESUMO[c]; });
-        }
+      const arq = await api.roda_arquivos();   // se a cópia do planner foi trocada, os bônus guardados são calculados de novo
+      if (arq && arq.ok) {
+        RODA_ARQ = arq.arquivos;
+        if (arq.mudou) Object.keys(RODA_RESUMO).forEach((c) => { delete RODA_RESUMO[c]; });
       }
       await garantirResumoRoda(roda.codigo);
       const r = await api.roda_copiar_twitch(roda.id);
@@ -445,26 +416,21 @@ $('roda-view-fechar').addEventListener('click', () => { rodaEdicao = null; $('ro
 
 // ---------- montar / editar uma roda: o planner com os controles liberados; o app acompanha o código que ele gera ----------
 let rodaEdicao = null;   // {id: da roda sendo editada (ou null = roda nova), codigo: o código atual no planner}
-// abre no planner oficial do tibia.com; só um código "W26." (do Optimizer) abre no planner da comunidade
+// abre no planner oficial do tibia.com (um código antigo, do tibia.com ou "W26.", chega convertido: salvar guarda o código novo)
 async function abrirEditorRoda(roda) {
-  const nova = !!roda && ehRodaNova(roda.codigo);
-  // roda de antes do update: o planner abre vazio (não lê o código velho); o aviso fica junto do código atual
-  const aviso = roda && ehRodaAntiga(roda.codigo) ? '⚠ Roda de antes do update: monte de novo e clique em "Salvar alterações". ' : '';
-  rodaEdicao = { id: roda ? roda.id : null, codigo: roda && !aviso ? roda.codigo : '' };
+  rodaEdicao = { id: roda ? roda.id : null, codigo: roda ? roda.codigo : '' };
   $('roda-view-titulo').textContent = !roda ? 'Montar uma roda nova' : `Editando: ${roda.titulo}`;
   $('roda-ed-nome').value = roda ? roda.titulo : '';
   $('roda-ed-atualizar').style.display = roda ? '' : 'none';
   $('roda-ed-salvar').textContent = roda ? 'Salvar como nova' : 'Salvar roda';
-  $('roda-ed-status').textContent = aviso + (nova
-    ? 'Monte a roda abaixo: clique na fatia e use os botões (dois cliques enche, botão direito enche/esvazia); gemas em "Configure Vessels". O código é acompanhado sozinho.'
-    : 'Monte a roda abaixo (clique na fatia e use os botões, ou botão direito para preencher); as gemas ficam em "Vessels e gemas". O código é acompanhado sozinho.');
+  $('roda-ed-status').textContent = 'Monte a roda abaixo (clique na fatia e use os botões, ou botão direito para preencher); as gemas ficam em "Vessels e gemas". O código é acompanhado sozinho.';
   $('roda-editor-barra').style.display = '';
   $('roda-view-box').style.display = '';
   $('roda-view-box').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  await mostrarRoda($('roda-view'), rodaEdicao.codigo, { editavel: true, nova, aoMudar: (c) => {
+  await mostrarRoda($('roda-view'), rodaEdicao.codigo, { editavel: true, aoMudar: (c) => {
     if (!rodaEdicao) return;
     rodaEdicao.codigo = c;
-    $('roda-ed-status').textContent = `${aviso}Código atual: ${codigoCurto(c)}`;
+    $('roda-ed-status').textContent = `Código atual: ${codigoCurto(c)}`;
   } });
 }
 $('roda-montar').addEventListener('click', () => abrirEditorRoda(null));
@@ -493,13 +459,12 @@ async function abrirWod() {
   if ($('wod-view').querySelector('iframe')) return;   // já aberto: mantém o que está sendo montado
   let ultimo = '';
   try { ultimo = localStorage.getItem('zt-wod-ultimo') || ''; } catch (e) { /* sem localStorage: começa vazia */ }
-  if (ehRodaNova(ultimo)) ultimo = '';   // o menu é sempre o planner oficial: um código "W26." (do Optimizer) não abre nele
   await mostrarRoda($('wod-view'), ultimo, { editavel: true, aoMudar: (c) => {
     WOD_CODIGO = c;
     try { localStorage.setItem('zt-wod-ultimo', c); } catch (e) { /* só conveniência */ }
   } });
 }
-// abre um código no planner do menu, no lugar da roda que estava aberta (a roda do Optimizer, "W26.", abre no planner da comunidade)
+// abre um código (ex.: a roda calculada pelo Optimizer) no planner do menu, no lugar da roda que estava aberta
 function abrirRodaNoPlanner(codigo) {
   try { localStorage.setItem('zt-wod-ultimo', codigo); } catch (e) { /* abre assim mesmo, só não lembra */ }
   WOD_CODIGO = '';

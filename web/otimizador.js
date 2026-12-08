@@ -1,7 +1,8 @@
 // ---------- Optimizer da Wheel of Destiny (submenu do menu Wheel of Destiny) ----------
 // A tela monta o pedido (vocação, pontos, obrigatórios, opcionais em ordem, metas dos pontos extras), manda para o worker
 // (otimizador_worker.js + otimizador_motor.js, com o resolvedor HiGHS) e desenha a melhor roda, as variantes, o resumo e
-// quantos pontos faltam para as próximas metas. O resultado vira código W26 para abrir no Planner ou salvar nas minhas rodas.
+// quantos pontos faltam para as próximas metas. O resultado é montado no planner oficial do tibia.com, que dá o código dele
+// para abrir no Planner, copiar ou salvar nas minhas rodas (o W26 do motor fica de reserva, se o planner não abrir).
 // Usa do index.html/roda.js: $, esc, api, toast, MEUS, carregarRodas, abrirRodaNoPlanner.
 const OTM = { dados: null, voc: 'sorcerer', pedidos: {}, res: null, variante: 0, worker: null, seq: 0, espera: new Map(), fatia: null, pn: null };
 const OTM_VOCS = [['knight', 'Knight'], ['paladin', 'Paladin'], ['sorcerer', 'Sorcerer'], ['druid', 'Druid'], ['monk', 'Monk']];
@@ -293,16 +294,18 @@ function otmDesenharResultado() {
       <div>${otmResumo(voc, roda, ped)}</div>
     </div>
     <div class="roda-barra">
-      <button class="btn btn-sm btn-primary" id="otm-planner" title="Abre esta roda no Planner (aba ao lado), com o código W26">🛞 Abrir no Planner</button>
+      <button class="btn btn-sm btn-primary" id="otm-planner" title="Abre esta roda no Planner (aba ao lado)">🛞 Abrir no Planner</button>
       <input type="text" id="otm-nome" placeholder="Nome da roda" maxlength="60">
       <button class="btn btn-sm" id="otm-salvar">💾 Salvar nas minhas rodas</button>
-      <button class="btn btn-sm" id="otm-copiar" title="Copia o código W26">Copiar código</button>
+      <button class="btn btn-sm" id="otm-copiar" title="Copia o código da roda (o do planner do tibia.com)">Copiar código</button>
     </div>
     <details class="otm-det"><summary>Ordem para clicar no jogo (${roda.ordem.length} fatias)</summary><ol class="otm-ul">${ordem}</ol></details>
     <details class="otm-det" id="otm-pn-det" ${OTM.pnAberto ? 'open' : ''}><summary>Pontos necessários para as próximas metas</summary><div id="otm-pn">${otmPnHtml()}</div></details>`;
-  // a roda do update, com as imagens, é o próprio planner novo só com o desenho; sem internet cai nas fatias coloridas
-  const vista = $('otm-roda-vista');
-  mostrarRoda(vista, roda.codigo, { nova: true, soRoda: true, aoResumo: () => {} }).then((ok) => {
+  // a roda com as imagens é o planner oficial só com o desenho, montado pelos pontos de cada fatia (ele dá o código oficial);
+  // sem o planner cai nas fatias coloridas
+  const vista = $('otm-roda-vista'), pontos = Array(36).fill(0);
+  voc.fatias.forEach((fa, i) => { pontos[fa.oficial] = roda.vetor[i] || 0; });
+  mostrarRoda(vista, '', { soRoda: true, montar: { vocacao: r.vocacao, pontos }, aoResumo: () => {}, aoMudar: (c) => { roda.oficial = c; } }).then((ok) => {
     if (!ok && vista.isConnected) vista.innerHTML = `<div class="otm-roda">${otmRodaSVG(voc, roda.vetor, ped)}</div><div class="otm-legenda">${legenda}</div>
       <div id="otm-fatia-info">${otmDetalheFatia(voc, roda.vetor)}</div>`;
   });
@@ -336,10 +339,11 @@ $('otm-res').addEventListener('click', async (e) => {
   if (fatia) { otmEscolherFatia(+fatia.dataset.otmFatia); return; }
   if (e.target.id === 'otm-editar') { $('otm-form').scrollIntoView({ block: 'start' }); $('otm-pontos').focus({ preventScroll: true }); return; }   // o pedido fica guardado: nada se apaga
   if (!roda) return;
-  if (e.target.id === 'otm-planner') { wodAba('planner'); abrirRodaNoPlanner(roda.codigo); }
-  else if (e.target.id === 'otm-copiar') { (await api.copiar(roda.codigo)) ? toast('Código da roda copiado.') : toast('Não consegui copiar.', true); }
+  const codigo = roda.oficial || roda.codigo;   // o do planner oficial; o W26 só se o planner não abriu (ele vira pontos ao abrir)
+  if (e.target.id === 'otm-planner') { wodAba('planner'); abrirRodaNoPlanner(codigo); }
+  else if (e.target.id === 'otm-copiar') { (await api.copiar(codigo)) ? toast('Código da roda copiado.') : toast('Não consegui copiar.', true); }
   else if (e.target.id === 'otm-salvar') {
-    const r = await api.roda_adicionar($('otm-nome').value, roda.codigo, MEUS.atual || '');
+    const r = await api.roda_adicionar($('otm-nome').value, codigo, MEUS.atual || '');
     if (!r.ok) { toast(r.erro, true); return; }
     toast(`Salva como "${r.roda.titulo}" (${r.roda.vocacao}).`);
     await carregarRodas();

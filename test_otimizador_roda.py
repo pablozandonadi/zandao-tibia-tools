@@ -26,6 +26,7 @@ class TestOtimizadorRoda(unittest.TestCase):
             ids = {f["id"] for f in v["fatias"]}
             self.assertEqual(len(v["fatias"]), 36, nome)
             self.assertEqual(sorted(f["w26"] for f in v["fatias"]), list(range(36)), nome)   # cada fatia numa posição do planner novo
+            self.assertEqual(sorted(f["oficial"] for f in v["fatias"]), list(range(36)), nome)   # e no planner do tibia.com
             self.assertTrue(all(set(f["vizinhos"]) <= ids for f in v["fatias"]), nome)
             self.assertEqual(sum(f["custo"] for f in v["fatias"]), 4000, nome)
             self.assertEqual(sum(f["tipo"] == "gemVessel" for f in v["fatias"]), 8, nome)

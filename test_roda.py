@@ -19,12 +19,6 @@ class TestCodigo(unittest.TestCase):
         for ruim in ("", "   ", None, "abc", "X0Y2AgDP4jAQA", "K0Y2 AgDP4jAQA", "K0Y2AgDP4jAQA!", "K" * 300, "https://tibia.com/?code=%%%"):
             self.assertIsNone(roda.validar_codigo(ruim), repr(ruim))
 
-    def test_codigo_de_antes_do_update(self):
-        for velho in ("S0Y2AgDP4jAQA", "K0Y2AgDP4jAQA", "M0abcdefgh"):
-            self.assertTrue(roda.de_antes_do_update(velho), velho)
-        for atual in ("K1Y2AgDP7jAAA", "W26.eyJ2b2NhdGlvbiI6InNvcmNlcmVyIn0", "", None, "X0Y2AgDP4jAQA"):
-            self.assertFalse(roda.de_antes_do_update(atual), atual)
-
     def test_vocacao_pela_primeira_letra(self):
         for letra, voc in (("K", "Knight"), ("P", "Paladin"), ("S", "Sorcerer"), ("D", "Druid"), ("M", "Monk")):
             self.assertEqual(roda.vocacao_do_codigo(letra + "0Y2AgDP4jAQA"), voc)
@@ -181,9 +175,8 @@ class TestArquivosDoPlanner(unittest.TestCase):
         r = roda.arquivos_planner(self.pasta, self._baixar, self.resumos)
         self.assertTrue(r["mudou"])
         self.assertIn("roda nova", r["arquivos"]["skillgrid.js"])
-        self.assertIsNone(roda.resumo_obter("S1Y2AgDP4jAQA", self.resumos))   # calculado com o planner velho: sai
-        self.assertIsNotNone(roda.resumo_obter(w26, self.resumos))            # a prévia da comunidade é outro planner
-        self.assertIsNotNone(roda.resumo_obter("S0Y2AgDP4jAQA", self.resumos))  # de antes do update: não dá para recalcular
+        for cod in ("S1Y2AgDP4jAQA", w26, "S0Y2AgDP4jAQA"):   # todos calculados com o planner velho: saem (ele refaz ao abrir)
+            self.assertIsNone(roda.resumo_obter(cod, self.resumos), cod)
         with open(os.path.join(self.pasta, "versao.txt"), encoding="utf-8") as f:
             self.assertEqual(f.read(), roda.VERSAO_PLANNER)
 
@@ -226,48 +219,6 @@ class TestArquivosDoPlanner(unittest.TestCase):
         r = roda.arquivos_planner(self.pasta, sem_internet, self.resumos)
         self.assertFalse(r["ok"])
         self.assertIn("internet", r["erro"].lower())
-
-
-class TestPaginaRodaNova(unittest.TestCase):
-    PAGINA = (b'<!doctype html><html><head><title>x</title></head><body><section id="codes"></section>'
-              b'<script src="presets.js?v=4"></script><script>(function(){window.__CF$cv$params={r:1}})();</script></body></html>')
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.arq = os.path.join(self.tmp.name, "cache_roda_inverno.html")
-        self.baixados = []
-
-    def tearDown(self):
-        self.tmp.cleanup()
-
-    def _baixar(self, url):
-        self.baixados.append(url)
-        return self.PAGINA
-
-    def test_baixa_prepara_e_usa_o_cache(self):
-        r = roda.pagina_inverno(self.arq, self._baixar)
-        self.assertTrue(r["ok"])
-        self.assertIn(f'<head><base href="{roda.SITE_INVERNO}">', r["html"])   # scripts e imagens vêm do site
-        self.assertNotIn("__CF$cv$params", r["html"])                            # sem o script da Cloudflare
-        self.assertIn('src="presets.js', r["html"])
-        roda.pagina_inverno(self.arq, self._baixar)
-        self.assertEqual(self.baixados, [roda.SITE_INVERNO])                     # segunda vez: do cache
-
-    def test_pagina_errada_ou_sem_internet(self):
-        r = roda.pagina_inverno(self.arq, lambda url: b"<html>Just a moment...</html>")
-        self.assertFalse(r["ok"])
-        self.assertFalse(os.path.exists(self.arq))
-        roda.pagina_inverno(self.arq, self._baixar)
-        velho = time.time() - roda.VALIDADE_INVERNO - 10
-        os.utime(self.arq, (velho, velho))
-
-        def sem_internet(url):
-            raise OSError("sem internet")
-        self.assertTrue(roda.pagina_inverno(self.arq, sem_internet)["ok"])    # cache velho ainda serve
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class TestCodigoTwitch(unittest.TestCase):
@@ -314,3 +265,7 @@ class TestCodigoTwitch(unittest.TestCase):
         self.assertEqual(len(d["s"]), 8)
         self.assertTrue(all(len(s[1]) == 40 and len(s[0]) == 40 for s in d["s"]))
         self.assertLess(len(codigo), 5 * 1024)
+
+
+if __name__ == "__main__":
+    unittest.main()
