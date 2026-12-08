@@ -1221,10 +1221,11 @@ class API:
     def roda_remover(self, id_):
         return roda.remover(id_)
 
-    def roda_guardar_resumo(self, codigo, secoes):
-        """O planner da roda manda o resumo dele (perks por seção); fica guardado por código para o Combat Stats."""
+    def roda_guardar_resumo(self, codigo, secoes, desenho=None):
+        """O planner da roda manda o resumo dele (perks por seção) e o desenho (pontos e ícones de cada fatia); fica
+        guardado por código para o Combat Stats e para a extensão da Twitch."""
         try:
-            return roda.resumo_guardar(codigo, secoes)
+            return roda.resumo_guardar(codigo, secoes, desenho=desenho)
         except OSError:
             return False
 
@@ -1240,7 +1241,7 @@ class API:
         r = roda.obter(id_)
         if not r:
             return {"ok": False, "erro": "Roda não encontrada."}
-        codigo = roda.codigo_twitch(r, roda.resumo_obter(r["codigo"]))
+        codigo = roda.codigo_twitch(r, roda.resumo_obter(r["codigo"]), roda.desenho_obter(r["codigo"]))
         if not codigo:
             return {"ok": False, "erro": "Não consegui ler os bônus dessa roda. Abra no 👁 Ver uma vez e tente de novo."}
         try:

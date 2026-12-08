@@ -116,6 +116,12 @@ class TestResumo(unittest.TestCase):
                          [{"titulo": "Dedication", "linhas": ["+10 HP", "+5 Mana"]}, {"titulo": "Gems", "linhas": []}])
         roda.resumo_guardar("S0Y2AgDP4jAQA", [{"titulo": "Novo", "linhas": ["x"]}], self.arq)     # o mesmo código é substituído
         self.assertEqual(roda.resumo_obter("S0Y2AgDP4jAQA", self.arq)[0]["titulo"], "Novo")
+        desenho = {"f": [[0, 50, 1, 3, 1]] * 36, "c": [[0, 0, 1]] * 4}                                 # o desenho vai junto
+        roda.resumo_guardar("S0Y2AgDP4jAQA", secoes, self.arq, desenho=desenho)
+        self.assertEqual(roda.desenho_obter("S0Y2AgDP4jAQA", self.arq), desenho)
+        roda.resumo_guardar("S0Y2AgDP4jAQA", secoes, self.arq, desenho={"f": "torto"})                 # torto: fica sem
+        self.assertIsNone(roda.desenho_obter("S0Y2AgDP4jAQA", self.arq))
+        self.assertEqual(len(roda.resumo_obter("S0Y2AgDP4jAQA", self.arq)), 2)
 
     def test_resumo_de_formato_antigo_e_descartado(self):
         with open(self.arq, "w", encoding="utf-8") as f:
@@ -123,6 +129,7 @@ class TestResumo(unittest.TestCase):
         self.assertIsNone(roda.resumo_obter("S0Y2AgDP4jAQA", self.arq))                                        # será recalculado pelo planner
 
     def test_recusa_o_que_nao_presta(self):
+        self.assertIsNone(roda.desenho_obter("S0Y2AgDP4jAQA", self.arq))                                       # veio sem desenho
         self.assertFalse(roda.resumo_guardar("lixo", [{"titulo": "x", "linhas": ["y"]}], self.arq))      # código inválido
         self.assertFalse(roda.resumo_guardar("S0Y2AgDP4jAQA", "nao e lista", self.arq))
         self.assertFalse(roda.resumo_guardar("S0Y2AgDP4jAQA", [], self.arq))
@@ -264,6 +271,29 @@ class TestCodigoTwitch(unittest.TestCase):
         self.assertEqual(len(d["t"]), 60)
         self.assertEqual(len(d["s"]), 8)
         self.assertTrue(all(len(s[1]) == 40 and len(s[0]) == 40 for s in d["s"]))
+        self.assertLess(len(codigo), 5 * 1024)
+
+    DESENHO = {"f": [[200, 200, 1, 46, 2]] * 18 + [[0, 300, 0, 12, 4]] * 18, "c": [[2, 400, 0], [0, 0, 7], [3, 1000, 8], [1, 250, 9]]}
+
+    def test_desenho_vai_junto(self):
+        secoes = [{"titulo": "Dedication Perks", "linhas": ["Hit Points", "+100"]}]
+        d = self.abrir(roda.codigo_twitch({"titulo": "x", "codigo": "K0Y2AgDP4jAQA"}, secoes, self.DESENHO))
+        self.assertEqual(d["d"], self.DESENHO)
+        # desenho torto não entra (o resto do código continua)
+        for torto in (None, "x", {"f": [], "c": []}, {**self.DESENHO, "c": self.DESENHO["c"][:3]},
+                      {**self.DESENHO, "f": [[200, 200, 2, 46, 2]] + self.DESENHO["f"][1:]},
+                      {**self.DESENHO, "f": [[True, 200, 1, 46, 2]] + self.DESENHO["f"][1:]},
+                      {**self.DESENHO, "c": [[2, 400.5, 0]] + self.DESENHO["c"][1:]}):
+            d = self.abrir(roda.codigo_twitch({"titulo": "x", "codigo": "K0Y2AgDP4jAQA"}, secoes, torto))
+            self.assertNotIn("d", d, torto)
+
+    def test_cabe_na_twitch_com_desenho(self):
+        linhas = []
+        for n in range(80):
+            linhas += ["Perk numero %d com um nome comprido" % n, "+%d%%" % (n + 1)]
+        desenho = {"f": [[n * 7 % 201, 1000, n % 2, n * 5 % 256, n % 5] for n in range(36)], "c": [[3, 999, 15]] * 4}
+        codigo = roda.codigo_twitch({"titulo": "T" * 200, "codigo": "K0Y2AgDP4jAQA"}, [{"titulo": "S" * 90, "linhas": linhas}] * 12, desenho)
+        self.assertIn("d", self.abrir(codigo))
         self.assertLess(len(codigo), 5 * 1024)
 
 

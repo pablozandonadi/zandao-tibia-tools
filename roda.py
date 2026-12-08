@@ -28,7 +28,7 @@ BASE_DIR = data_dir()
 RODAS_PATH = os.path.join(BASE_DIR, "rodas.json")
 PASTA_CACHE = os.path.join(BASE_DIR, "cache_roda")
 RESUMO_PATH = os.path.join(BASE_DIR, "cache_roda_resumo.json")
-VERSAO_RESUMO = 3   # 2: uma linha por elemento do planner; 3: tudo refeito no planner oficial (a roda W26 era da prévia)
+VERSAO_RESUMO = 4   # 2: uma linha por elemento do planner; 3: tudo refeito no planner oficial; 4: com o desenho da roda (Twitch)
 FORMATO = "zandao-tibia-tools-rodas"
 
 STATIC = "https://static.tibia.com/"
@@ -186,8 +186,33 @@ def remover(id_, caminho=None):
 # ---------------------------------------------------------------------------
 # resumo da roda (os perks que o planner oficial calcula), guardado por código para o Combat Stats
 # ---------------------------------------------------------------------------
-def resumo_guardar(codigo, secoes, caminho=None):
-    """Guarda as seções do resumo ([{"titulo", "linhas"}]) do código. False se o código ou o resumo não prestar."""
+def limpar_desenho(desenho):
+    """O desenho da roda que o planner manda, conferido: {"f": 36 fatias [pontos, máximo, liberada, ícone do meio, ícone
+    pequeno] (QTL0..QTL8, QTR, QBL, QBR), "c": 4 cantos [nível, preenchimento em milésimos, ícone grande] (TL, TR, BL, BR)}.
+    None se não prestar. A extensão da Twitch (js/codec.js) confere do mesmo jeito; mudou aqui, muda lá."""
+    if not isinstance(desenho, dict):
+        return None
+    f, c = desenho.get("f"), desenho.get("c")
+    if not isinstance(f, list) or len(f) != 36 or not isinstance(c, list) or len(c) != 4:
+        return None
+
+    def numeros(lista, tam, tetos):
+        if not isinstance(lista, list) or len(lista) != tam:
+            return None
+        if not all(isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= t for x, t in zip(lista, tetos)):
+            return None
+        return list(lista)
+
+    fatias = [numeros(x, 5, (1000, 1000, 1, 255, 255)) for x in f]
+    cantos = [numeros(x, 3, (9, 1000, 255)) for x in c]
+    if None in fatias or None in cantos:
+        return None
+    return {"f": fatias, "c": cantos}
+
+
+def resumo_guardar(codigo, secoes, caminho=None, desenho=None):
+    """Guarda as seções do resumo ([{"titulo", "linhas"}]) do código, com o desenho da roda (se veio e presta).
+    False se o código ou o resumo não prestar."""
     cod = validar_codigo(codigo)
     if not cod or not isinstance(secoes, list):
         return False
@@ -209,6 +234,9 @@ def resumo_guardar(codigo, secoes, caminho=None):
         if not isinstance(dados, dict):
             dados = {}
         dados[cod] = {"v": VERSAO_RESUMO, "secoes": limpas, "t": time.time()}
+        d = limpar_desenho(desenho)
+        if d:
+            dados[cod]["d"] = d
         tmp = caminho + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(dados, f, ensure_ascii=False)
@@ -216,13 +244,22 @@ def resumo_guardar(codigo, secoes, caminho=None):
     return True
 
 
-def resumo_obter(codigo, caminho=None):
+def _resumo_item(codigo, caminho=None):
     try:
         with open(caminho or RESUMO_PATH, "r", encoding="utf-8") as f:
             item = json.load(f).get(validar_codigo(codigo) or "") or {}
-        return item.get("secoes") if item.get("v") == VERSAO_RESUMO else None
+        return item if isinstance(item, dict) and item.get("v") == VERSAO_RESUMO else {}
     except (OSError, json.JSONDecodeError, AttributeError):
-        return None
+        return {}
+
+
+def resumo_obter(codigo, caminho=None):
+    return _resumo_item(codigo, caminho).get("secoes")
+
+
+def desenho_obter(codigo, caminho=None):
+    """O desenho da roda guardado com o resumo (None se o planner ainda não mandou)."""
+    return limpar_desenho(_resumo_item(codigo, caminho).get("d"))
 
 
 # ---------------------------------------------------------------------------
@@ -249,10 +286,11 @@ def _pares_resumo(linhas):
     return [p for p in pares if not _ZERO_TWITCH.match(p[1])]
 
 
-def codigo_twitch(roda, secoes):
+def codigo_twitch(roda, secoes, desenho=None):
     """"TTR1." + base64url(deflate cru do JSON compacto): a roda para colar na configuração da extensão da Twitch.
 
-    {"t": título, "v": vocação (minúsculas), "s": [[título da seção, [[nome, valor], ...]], ...]}, só com o que a roda
+    {"t": título, "v": vocação (minúsculas), "s": [[título da seção, [[nome, valor], ...]], ...], "d": desenho (opcional,
+    ver limpar_desenho: a extensão desenha a roda como no planner)}, só com o que a roda
     dá de verdade (sem zeros nem "Locked"), porque a Twitch guarda no máximo 5 KB por canal (junto com o set e as magias).
     "" = sem resumo (o planner ainda não calculou) ou roda vazia.
     A extensão (projeto twitch-tibia-overlay, js/codec.js) lê esse formato; mudou aqui, muda lá."""
@@ -269,6 +307,9 @@ def codigo_twitch(roda, secoes):
         return ""
     voc = vocacao_do_codigo(roda.get("codigo"))
     compacto = {"t": (roda.get("titulo") or "Roda")[:60], "s": secs, **({"v": voc.lower()} if voc else {})}
+    d = limpar_desenho(desenho)
+    if d:
+        compacto["d"] = d
     comp = zlib.compressobj(9, zlib.DEFLATED, -15)   # -15 = deflate cru, o "deflate-raw" do navegador
     dados = comp.compress(json.dumps(compacto, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + comp.flush()
     return "TTR1." + base64.urlsafe_b64encode(dados).decode("ascii").rstrip("=")

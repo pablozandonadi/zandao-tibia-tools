@@ -181,6 +181,39 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
       depois();
     }).catch(function (err) { avisar({ tipo: 'erro', msg: 'não consegui montar a roda (' + (err && err.message || err) + ')' }); });
   }
+  // o desenho da roda para a extensão da Twitch: um motor do planner à parte lê o código e devolve, fatia por fatia
+  // (QTL0..QTL8, QTR, QBL, QBR), [pontos, máximo, liberada, ícone do meio, ícone pequeno] e, canto por canto (TL, TR, BL, BR),
+  // [nível, preenchimento em milésimos, ícone grande]. O ícone do meio de uma revelação já vem somado ao do canto dela.
+  var motorDesenho = null, NOMES_FATIAS = [];
+  ['QTL', 'QTR', 'QBL', 'QBR'].forEach(function (q) { for (var i = 0; i < 9; i++) NOMES_FATIAS.push(q + i); });
+  function lerDesenho(codigo) {
+    motorDesenho = motorDesenho || createModule();
+    return motorDesenho.then(function (Mod) {
+      var p = new Mod.SkillwheelPlanner(Mod.EActiveVocation.Knight);
+      try {
+        if (p.updateByCode(codigo) < 0) return null;
+        var cantos = {}, cs = p.getCornerParameters(), fatias = {}, sk = p.getSkillParameters(), i;
+        for (i = 0; i < cs.size(); i++) { var c = cs.get(i); cantos[c.id.value] = c; }
+        for (i = 0; i < sk.size(); i++) { var f = sk.get(i); fatias[f.id.value] = f; }
+        if (cs.delete) cs.delete();
+        if (sk.delete) sk.delete();
+        var revelacao = Mod.EMediumPerkCategory.RevelationMastery.value;
+        return {
+          f: NOMES_FATIAS.map(function (n) {
+            var f = fatias[Mod.EGridTile[n].value];
+            if (!f) return [0, 0, 0, 0, 0];
+            var icone = f.mediumPerkId, canto = cantos[f.quarter.value];
+            if (f.mediumPerkCategory.value === revelacao && canto) icone += canto.largePerkId;
+            return [f.currentSkillPoints, f.maxSkillPoints, f.unlocked ? 1 : 0, icone, f.smallPerkId];
+          }),
+          c: ['TL', 'TR', 'BL', 'BR'].map(function (n) {
+            var c = cantos[Mod.EQuarter[n].value];
+            return c ? [c.level, Math.round(c.fillPercent * 1000), c.largePerkId] : [0, 0, 0];
+          })
+        };
+      } finally { p.delete(); }
+    }).catch(function () { return null; });
+  }
   window.addEventListener('message', function (e) {
     var d = e.data;
     if (!d || d.tipo !== 'iniciar') return;
@@ -231,7 +264,14 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
           var acompanhar = function () {
             setInterval(function () {
               var c = (document.getElementById('wod-code').textContent || document.getElementById('wod-code-mobile').textContent || '').trim();
-              if (c && c !== ultimo) { ultimo = c; avisar({ tipo: 'codigo', codigo: c }); setTimeout(function () { avisar({ tipo: 'resumo', codigo: c, secoes: lerResumo() }); }, 900); }
+              if (c && c !== ultimo) {
+                ultimo = c;
+                avisar({ tipo: 'codigo', codigo: c });
+                setTimeout(function () {
+                  var secoes = lerResumo();
+                  lerDesenho(c).then(function (desenho) { avisar({ tipo: 'resumo', codigo: c, secoes: secoes, desenho: desenho }); });
+                }, 900);
+              }
             }, 400);
           };
           if (d.montar) montarPelosPontos(d.montar, acompanhar); else acompanhar();
@@ -252,7 +292,7 @@ const RODA_IFRAME_HTML = `<!doctype html><html><head><meta charset="utf-8"><styl
 // "W26." também vira pontos. soRoda: só o desenho e a informação da fatia (sem vocação, seleção, vessels e resumos).
 async function mostrarRoda(alvo, codigo, { editavel = false, aoMudar = null, aoResumo = null, soRoda = false, montar = null } = {}) {
   // por padrão guarda o resumo do planner e mostra embaixo da roda as revelações, augments e gemas com as bolinhas
-  if (!aoResumo) aoResumo = (c, s) => { guardarResumoRoda(c, s); mostrarPontosRoda(alvo, s); };
+  if (!aoResumo) aoResumo = (c, s, desenho) => { guardarResumoRoda(c, s, desenho); mostrarPontosRoda(alvo, s); };
   const original = !montar && ehRodaNova(codigo) ? codigo : null;   // W26: o resumo também fica guardado com o código antigo
   if (original) {
     montar = pontosDoW26(codigo);
@@ -289,7 +329,7 @@ async function mostrarRoda(alvo, codigo, { editavel = false, aoMudar = null, aoR
       else if (d.tipo === 'altura') frame.style.height = (d.altura + 8) + 'px';
       else if (d.tipo === 'codigo') { if (original && !convertido) convertido = d.codigo; if (aoMudar) aoMudar(d.codigo); }
       else if (d.tipo === 'resumo') {
-        if (aoResumo) { aoResumo(d.codigo, d.secoes); if (original && d.codigo === convertido) aoResumo(original, d.secoes); }
+        if (aoResumo) { aoResumo(d.codigo, d.secoes, d.desenho); if (original && d.codigo === convertido) aoResumo(original, d.secoes, d.desenho); }
       }
       else if (d.tipo === 'copiar') copiarDaRoda(String(d.texto || ''));
       else if (d.tipo === 'aviso') toast(String(d.texto || '').slice(0, 300));
@@ -309,12 +349,13 @@ async function copiarDaRoda(texto) {
   else toast('Não consegui copiar sozinho: clique no código do quadro Code e use Ctrl+A e Ctrl+C.', true);
 }
 
-// o resumo que o planner calcula (perks de cada seção) fica guardado por código, para o Combat Stats e o comparativo
+// o resumo que o planner calcula (perks de cada seção) fica guardado por código, para o Combat Stats e o comparativo;
+// o desenho (pontos e ícones de cada fatia) vai junto, para a extensão da Twitch desenhar a roda
 const RODA_RESUMO = {};
-function guardarResumoRoda(codigo, secoes) {
+function guardarResumoRoda(codigo, secoes, desenho) {
   if (!codigo || !Array.isArray(secoes)) return;
   RODA_RESUMO[codigo] = secoes;
-  api.roda_guardar_resumo(codigo, secoes);
+  api.roda_guardar_resumo(codigo, secoes, desenho || null);
 }
 
 // bolinhas das revelações (●), augments e gemas (◆) embaixo da roda: o que o planner já liberou com os pontos escolhidos

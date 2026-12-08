@@ -89,7 +89,7 @@ function garantirResumoRoda(codigo) {
     caixa.appendChild(alvo);
     await new Promise((fim) => {
       const limite = setTimeout(fim, 25000);
-      mostrarRoda(alvo, codigo, { aoResumo: (c, s) => { guardarResumoRoda(c, s); clearTimeout(limite); fim(); } }).then((ok) => { if (!ok) fim(); });
+      mostrarRoda(alvo, codigo, { aoResumo: (c, s, desenho) => { guardarResumoRoda(c, s, desenho); clearTimeout(limite); fim(); } }).then((ok) => { if (!ok) fim(); });
     });
     alvo.remove();
   })();
