@@ -27,6 +27,7 @@ import market_conversao
 import tibiatrade_cotacao
 import mirror_core
 import obs_live
+import twitch_live
 from mirror_service import MirrorService
 import backup
 import damage_core
@@ -1145,6 +1146,26 @@ class API:
         except Exception:
             return {"ok": False, "erro": "Não consegui copiar o código."}
 
+    def set_mandar_live(self, id_):
+        """Troca o set na extensão da Twitch direto (sem colar código), se o app estiver ligado à live."""
+        codigo = sets.codigo_twitch(sets.obter(id_), proficiencia.carregar())
+        if not codigo:
+            return {"ok": False, "erro": "Esse set não tem itens para mandar para a Twitch."}
+        return twitch_live.enviar(set_codigo=codigo)
+
+    # ---------- Live na Twitch (envio automático; ver twitch_live.py) ----------
+    def twitch_estado(self):
+        return twitch_live.estado()
+
+    def twitch_ligar_iniciar(self):
+        return twitch_live.iniciar()
+
+    def twitch_ligar_conferir(self):
+        return twitch_live.conferir()
+
+    def twitch_desligar(self):
+        return twitch_live.desligar()
+
     def set_tabelas(self):
         """Slots e embuimentos que o editor de sets oferece."""
         try:
@@ -1248,6 +1269,16 @@ class API:
             return {"ok": bool(copiar_para_clipboard(codigo))}
         except Exception:
             return {"ok": False, "erro": "Não consegui copiar o código."}
+
+    def roda_mandar_live(self, id_):
+        """Troca a roda na extensão da Twitch direto (sem colar código), se o app estiver ligado à live."""
+        r = roda.obter(id_)
+        if not r:
+            return {"ok": False, "erro": "Roda não encontrada."}
+        codigo = roda.codigo_twitch(r, roda.resumo_obter(r["codigo"]), roda.desenho_obter(r["codigo"]))
+        if not codigo:
+            return {"ok": False, "erro": "Não consegui ler os bônus dessa roda. Abra no 👁 Ver uma vez e tente de novo."}
+        return twitch_live.enviar(roda_codigo=codigo)
 
     def roda_arquivos(self):
         """Os arquivos do planner da roda (baixados do tibia.com na primeira vez; ver roda.py)."""

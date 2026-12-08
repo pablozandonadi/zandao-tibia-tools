@@ -1360,6 +1360,12 @@
           <p class="dica" id="pers-msg" style="margin:8px 0 0"></p>
         </div>
 
+        <div class="card" id="cfg-twitch-live">
+          <h2 class="sub">📺 Live na Twitch</h2>
+          <p class="dica" style="margin:0 0 10px">Para quem usa a extensão <b>Tibia Tudo Equipamentos</b> na live: ligue uma vez com a sua conta da Twitch e o botão <b>📤 Mandar para a live</b> (nos sets e nas rodas) troca o set, a roda e a proficiência na extensão na hora, sem colar código. Os quadrados que você arrumou na extensão continuam no lugar; os itens vão sempre para os espaços do painel de equipamento.</p>
+          <div id="twitch-live"></div>
+        </div>
+
         <div class="card" id="cfg-rodas">
           <h2 class="sub">🛞 Minhas rodas (Wheel of Destiny)</h2>
           <p class="dica" style="margin:0 0 10px">Cole o código do planner do tibia.com (ou o link dele) e dê um nome, ou monte a roda aqui. Na aba Hunt Analyser você escolhe qual usou em cada hunt. A roda é mostrada com o planner oficial da Tibia. Um código antigo (inclusive o <code>W26.</code> do Optimizer) abre convertido: no 🛠 Editar, salve para guardar o código novo. Precisa de internet.</p>
@@ -2390,6 +2396,7 @@ $('h-pers-gerenciar').addEventListener('click', () => { irPara('config'); $('per
 async function abrirConfiguracoes() {
   montarRodasConfig();
   montarSetsConfig();
+  if (typeof twLiveCarregar === 'function') twLiveCarregar();
   montarListaPersonagens();
   $('pers-msg').textContent = 'Atualizando os levels no tibia.com...';
   MEUS = receberPersonagens(await api.meus_personagens(true));
@@ -3822,6 +3829,7 @@ else window.addEventListener('pywebviewready', iniciar);
 <script src="roda.js"></script>
 <script src="otimizador.js"></script>
 <script src="sets.js"></script>
+<script src="twitch_live.js"></script>
 <script src="classificador.js"></script>
 <script src="guild_stats.js"></script>
 <script src="mensagem_automatica.js"></script>

@@ -1626,6 +1626,7 @@
     "web/radio.js",
     "web/roda.js",
     "web/sets.js",
+    "web/twitch_live.js",
     "web/task_items.css",
     "web/task_items.js",
     "web/timers.css",

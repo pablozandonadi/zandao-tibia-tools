@@ -143,6 +143,7 @@ const qtdItens = (s) => Object.keys(s.itens || {}).length;
 const linhaSetCfg = (s) => `<div class="roda-nome"><b>${esc(s.titulo)}</b> ${s.voc ? `<span class="chip chip-neutro">${nomeVoc(s.voc)}</span>` : ''} <span class="chip chip-neutro">${qtdItens(s)} ite${qtdItens(s) === 1 ? 'm' : 'ns'}</span></div>
       <div class="acoes"><button class="btn btn-sm" data-set-ver="${esc(s.id)}">👁 Ver</button><button class="btn btn-sm" data-set-editar="${esc(s.id)}">🛠 Editar</button>
         <button class="btn btn-sm" data-set-twitch="${esc(s.id)}" title="Copia um código para colar na configuração da extensão da Twitch: quem assiste à live passa o mouse nos seus itens e vê cada um">📺 Copiar para a Twitch</button>
+        <button class="btn btn-sm" data-set-live="${esc(s.id)}" title="Troca o set na extensão da sua live na hora, sem colar código (ligue antes em 📺 Live na Twitch)">📤 Mandar para a live</button>
         <button class="btn btn-sm btn-danger" data-set-apagar="${esc(s.id)}" title="Apagar">✕</button></div>`;
 function desenharSetsConfig() {
   const meus = doPers(SETS, MEUS.atual);
@@ -359,7 +360,7 @@ async function adicionarConsumivel() {
 }
 $('sets-novo').addEventListener('click', () => { if (SET_TAB) abrirEditorSet(null); });
 $('cfg-sets').addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-set-ver],[data-set-editar],[data-set-twitch],[data-set-apagar],[data-set-cel],[data-set-trocar],[data-set-tirar],[data-set-cons-add],[data-set-cons-tirar],[data-set-perks],[data-prof-pick],[data-reshape],#set-salvar,#set-cancelar');
+  const b = e.target.closest('[data-set-ver],[data-set-editar],[data-set-twitch],[data-set-live],[data-set-apagar],[data-set-cel],[data-set-trocar],[data-set-tirar],[data-set-cons-add],[data-set-cons-tirar],[data-set-perks],[data-prof-pick],[data-reshape],#set-salvar,#set-cancelar');
   if (!b) return;
   const d = b.dataset, achar = (id) => SETS.find((s) => s.id === id);
   if (d.setVer) return abrirVistaSet(achar(d.setVer));
@@ -368,6 +369,12 @@ $('cfg-sets').addEventListener('click', async (e) => {
     const r = await api.set_copiar_twitch(d.setTwitch);
     return r && r.ok ? toast('Código copiado! Cole na configuração da extensão da Twitch e clique em "Usar este código".')
       : toast((r && r.erro) || 'Não consegui copiar o código.', true);
+  }
+  if (d.setLive) {
+    b.disabled = true;
+    toast('Mandando o set para a live…');
+    try { twLiveResultado(await api.set_mandar_live(d.setLive)); } finally { b.disabled = false; }
+    return;
   }
   if (d.setApagar) {
     const s = achar(d.setApagar);
