@@ -1128,7 +1128,8 @@ class API:
 
     def servicos_salvar(self, dados):
         try:
-            return {"ok": True, "dados": servicos.salvar(dados)}
+            # hunt do Histórico ligada agora: guarda a cópia do painel dela (o cliente vê no HTML)
+            return {"ok": True, "dados": servicos.salvar(servicos.completar_detalhes(dados, historico.obter))}
         except OSError:
             return {"ok": False, "erro": "Não consegui salvar os serviços."}
 
@@ -1143,7 +1144,7 @@ class API:
 
     def servicos_codigo(self, cliente_id, de="", ate="", hunts=True, pix=True):
         try:
-            payload = servicos.dados_cliente(servicos.carregar(), cliente_id, de, ate, bool(hunts), bool(pix))
+            payload = servicos.dados_cliente(servicos.completar_detalhes(servicos.carregar(), historico.obter), cliente_id, de, ate, bool(hunts), bool(pix))
         except ValueError as e:
             return {"ok": False, "erro": str(e)}
         return {"ok": True, "codigo": servicos.codigo(payload), "servicos": len(payload["servicos"])}
@@ -1170,7 +1171,7 @@ class API:
     def servicos_exportar_html(self, cliente_id, de="", ate="", hunts=True, pix=True):
         """O "dashboard" para o cliente que não tem o Tibia Tudo: um .html com o código dentro."""
         try:
-            dados = servicos.carregar()
+            dados = servicos.completar_detalhes(servicos.carregar(), historico.obter)
             payload = servicos.dados_cliente(dados, cliente_id, de, ate, bool(hunts), bool(pix))
             html = servicos.html_cliente(servicos.codigo(payload))
         except (ValueError, OSError) as e:

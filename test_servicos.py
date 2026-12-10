@@ -152,6 +152,79 @@ class TestCliente(unittest.TestCase):
         self.assertEqual(s["hunts"][0]["hunt_id"], "abc")
 
 
+class TestPainelDaHunt(unittest.TestCase):
+    """Hunt do Histórico ligada ao serviço: o cliente recebe o painel completo (party, monstros, dano, setup)."""
+
+    def _registro(self):
+        import test_hunt
+        return {"id": "h1", "nome": "norcferatu pt 4x", "personagem": "Zandao", "data_hunt": "2026-10-05 10:19",
+                "entrada": {"party": test_hunt.PARTY, "solo": test_hunt.SOLO, "dano": "", "despesas": [], "excluidos": []},
+                "resumo": {"minutos": 167, "xp": 43166751, "balance": 5602320},
+                "monstros": [{"nome": "Gloom Maw", "kills": 894, "imagem": "https://static.tibia.com/images/library/gloommaw.gif"},
+                             {"nome": "Sem Imagem", "kills": 3, "imagem": "http://inseguro/x.gif"}],
+                "dano": {"elementos": [{"rotulo": "Físico", "parte": 0.6}, {"rotulo": "Morte", "parte": 0.4}],
+                         "protecoes": [{"rotulo": "Físico"}, {"rotulo": "Morte"}]},
+                "prey": []}
+
+    def test_detalhe_refaz_o_painel(self):
+        d = servicos.detalhe_hunt(self._registro())
+        self.assertEqual(d["pt"], 4)
+        self.assertEqual(d["char"], "Zandao")
+        self.assertEqual({m["nome"] for m in d["membros"]}, {"Knight Alfa", "Druid Bravo", "Zandao", "Paladin Charlie"})
+        self.assertTrue(next(m for m in d["membros"] if m["nome"] == "Druid Bravo")["lider"])
+        self.assertEqual(d["resumo"]["balance"], 5602320)
+        self.assertEqual(d["resumo"]["duracao"], "02:47h")
+        self.assertIn("lucro", d["resumo"])
+        self.assertEqual(d["solo"]["xp"], 43166751)
+        self.assertEqual(d["kills"][0]["imagem"], "https://static.tibia.com/images/library/gloommaw.gif")
+        self.assertEqual(d["kills"][1]["imagem"], "")   # só https
+        self.assertEqual([e["pct"] for e in d["elementos"]], [60, 40])
+        self.assertEqual(d["protecoes"], ["Físico", "Morte"])
+        self.assertEqual(d["setup"], ["Sem prey"])   # prey informada como vazia; o resto não foi informado
+        self.assertEqual(d["itens"][0]["nome"], "a vampire teeth")
+
+    def test_texto_ilegivel_fica_o_resumo_salvo(self):
+        r = self._registro()
+        r["entrada"] = {"party": "lixo", "solo": "lixo"}
+        d = servicos.detalhe_hunt(r)
+        self.assertEqual(d["resumo"]["xp"], 43166751)
+        self.assertEqual(d["membros"], [])
+
+    def test_completar_salvar_e_mandar_ao_cliente(self):
+        b = _base()
+        b["servicos"][0]["hunts"] = [{"origem": "historico", "hunt_id": "h1", "nome": "norcferatu", "minutos": 167, "xp": 1, "balance": 1},
+                                     {"origem": "historico", "hunt_id": "apagada", "nome": "velha", "minutos": 60, "xp": 1, "balance": 1}]
+        registros = {"h1": self._registro()}
+        servicos.completar_detalhes(b, registros.get)
+        pasta = tempfile.mkdtemp()
+        try:
+            salvo = servicos.salvar(b, os.path.join(pasta, "s.json"))
+        finally:
+            shutil.rmtree(pasta, ignore_errors=True)
+        hunts = salvo["servicos"][0]["hunts"]
+        self.assertEqual(hunts[0]["detalhe"]["pt"], 4)
+        self.assertNotIn("detalhe", hunts[1])   # sumiu do Histórico: fica só o resumo
+        cliente = servicos.ler_codigo(servicos.codigo(servicos.dados_cliente(salvo, "c1")))
+        h = next(s for s in cliente["servicos"] if s["data"] == "2026-12-08")["hunts"][0]
+        self.assertEqual(h["detalhe"]["membros"][0]["nome"], salvo["servicos"][0]["hunts"][0]["detalhe"]["membros"][0]["nome"])
+        sem = servicos.dados_cliente(salvo, "c1", hunts=False)
+        self.assertTrue(all(s["hunts"] == [] for s in sem["servicos"]))
+
+    def test_detalhe_vindo_da_tela_e_limpo(self):
+        bruto = {"char": "X" * 99, "pt": 999, "resumo": {"xp": 10, "lixo": "<script>", "duracao": "01:00h"},
+                 "membros": [{"nome": "A", "dano": 5, "senha": "x"}, "nao-dict"], "kills": [{"nome": "Rat", "kills": 2, "imagem": "javascript:alert(1)"}],
+                 "setup": ["Sem prey", 5], "extra": {"qualquer": 1}}
+        d = servicos._detalhe(bruto)
+        self.assertEqual(len(d["char"]), 30)
+        self.assertEqual(d["pt"], 50)
+        self.assertEqual(d["resumo"], {"xp": 10, "duracao": "01:00h"})
+        self.assertEqual(d["membros"], [{"nome": "A", "lider": False, "dano": 5}])
+        self.assertEqual(d["kills"][0]["imagem"], "")
+        self.assertEqual(d["setup"], ["Sem prey"])
+        self.assertNotIn("extra", d)
+        self.assertIsNone(servicos._detalhe({"lixo": 1}))
+
+
 class TestPlanilha(unittest.TestCase):
     def test_csv_para_excel(self):
         texto = servicos.csv_planilha(_base())

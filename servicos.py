@@ -6,7 +6,8 @@ servicos.json (pasta de dados do app):
  "clientes": [{"id", "nome", "contato", "pix", "obs", "tc_bloco", "reais_bloco", "chars": [{"id", "nome", "vocacao", "level", "mundo"}]}],
  "servicos": [{"id", "cliente", "char", "data": "AAAA-MM-DD", "inicio": "HH:MM", "fim": "HH:MM", "horas", "tc", "reais",
                "status": "agendado|feito|cancelado", "pago", "obs",
-               "hunts": [{"id", "origem": "historico|manual", "hunt_id", "nome", "data", "minutos", "xp", "balance"}]}]}
+               "hunts": [{"id", "origem": "historico|manual", "hunt_id", "nome", "data", "minutos", "xp", "balance",
+                          "detalhe": {...painel da hunt, só nas do Histórico: ver detalhe_hunt}}]}]}
 
 Preço: um "bloco" (padrão 3 h = 250 TC = R$ 50); o cliente pode ter preço próprio (0 = usa o padrão).
 Código do cliente: "TTS1." + base64url(zlib(JSON)). Abre no HTML do cliente (web/servico_cliente.html, sem o app)
@@ -130,6 +131,9 @@ def _hunt(h):
            "balance": _inteiro(h.get("balance"), -10 ** 12, 10 ** 12)}
     if out["origem"] == "historico":
         out["hunt_id"] = _texto(h.get("hunt_id"), 60)
+        detalhe = _detalhe(h.get("detalhe"))
+        if detalhe:
+            out["detalhe"] = detalhe
     if not (out["nome"] or out["minutos"] or out["xp"] or out["balance"]):
         return None
     return out
@@ -213,6 +217,125 @@ def hunt_do_historico(h):
 
 
 # ---------------------------------------------------------------------------
+# painel da hunt (cópia do Histórico): o cliente clica na hunt no HTML e vê os detalhes
+# ---------------------------------------------------------------------------
+_RESUMO = ("duracao", "minutos", "xp", "xp_raw", "xp_h", "balance", "balance_h", "loot", "supplies", "lucro", "lucro_h", "loot_type")
+_SOLO = ("dano", "dano_h", "cura", "cura_h", "loot", "supplies", "balance", "xp", "xp_raw", "kills_total", "itens_total")
+_MEMBRO = ("dano", "dano_pct", "cura", "cura_pct", "loot", "supplies", "balance")
+
+
+def _valor(v):
+    """Número do painel: inteiro (ou 1 casa se tiver fração); texto curto; o resto some."""
+    if isinstance(v, bool) or v is None:
+        return None
+    if isinstance(v, (int, float)):
+        if v != v or abs(v) > 10 ** 13:
+            return None
+        return int(v) if float(v).is_integer() else round(float(v), 1)
+    return None
+
+
+def _campos(d, chaves, textos=()):
+    d = d if isinstance(d, dict) else {}
+    out = {}
+    for k in chaves:
+        if k in textos:
+            if _texto(d.get(k), 40):
+                out[k] = _texto(d.get(k), 40)
+        elif _valor(d.get(k)) is not None:
+            out[k] = _valor(d.get(k))
+    return out
+
+
+def _imagem(v):
+    v = _texto(v, 300)
+    return v if v.startswith("https://") else ""
+
+
+def _lista(v, maximo):
+    return [x for x in (v if isinstance(v, list) else []) if isinstance(x, dict)][:maximo]
+
+
+def _detalhe(d):
+    """Limpa o painel da hunt (vem do arquivo ou da tela): só os campos conhecidos, com limites."""
+    if not isinstance(d, dict):
+        return None
+    out = {"char": _texto(d.get("char"), 30), "pt": _inteiro(d.get("pt"), 0, 50),
+           "resumo": _campos(d.get("resumo"), _RESUMO, textos=("duracao", "loot_type")),
+           "membros": [{"nome": _texto(m.get("nome"), 30), "lider": m.get("lider") is True, **_campos(m, _MEMBRO)}
+                       for m in _lista(d.get("membros"), 12) if _texto(m.get("nome"), 30)],
+           "solo": _campos(d.get("solo"), _SOLO),
+           "kills": [{"nome": _texto(k.get("nome"), 50), "kills": _inteiro(k.get("kills"), 0, 10 ** 7), "imagem": _imagem(k.get("imagem"))}
+                     for k in _lista(d.get("kills"), 40) if _texto(k.get("nome"), 50)],
+           "itens": [{"nome": _texto(i.get("nome"), 60), "qtd": _inteiro(i.get("qtd"), 0, 10 ** 7)}
+                     for i in _lista(d.get("itens"), 80) if _texto(i.get("nome"), 60)],
+           "elementos": [{"rotulo": _texto(e.get("rotulo"), 20), "pct": _numero(e.get("pct"), 0, 100, 1)}
+                         for e in _lista(d.get("elementos"), 12) if _texto(e.get("rotulo"), 20)],
+           "protecoes": [_texto(x, 20) for x in (d.get("protecoes") if isinstance(d.get("protecoes"), list) else [])[:8] if _texto(x, 20)],
+           "setup": [_texto(x, 60) for x in (d.get("setup") if isinstance(d.get("setup"), list) else [])[:6] if _texto(x, 60)]}
+    if not (out["resumo"] or out["membros"] or out["solo"] or out["kills"]):
+        return None
+    return out
+
+
+def detalhe_hunt(h):
+    """O painel de uma hunt salva no Histórico (o mesmo cálculo do Hunt Analyser do app, refeito a partir dos textos
+    do Tibia guardados nela) + monstros com imagem, dano recebido e prey/charms/roda/set/postura."""
+    import historico
+    import hunt
+    import posturas
+    import preys_charms
+    import roda
+    import sets
+
+    h = h if isinstance(h, dict) else {}
+    entrada = dict(h.get("entrada") or {})
+    entrada["personagem"] = h.get("personagem") or ""
+    try:
+        a = hunt.montar(entrada)
+    except Exception:   # texto antigo que o analisador de hoje não lê: fica o resumo que foi salvo
+        a = {}
+    if a.get("vazio"):
+        a = {}
+    resumo = a.get("resumo") or h.get("resumo") or {}
+    membros = [m for m in a.get("membros") or [] if not m.get("excluido")]
+    solo = a.get("solo") or {}
+    kills = h.get("monstros") or a.get("kills") or []   # os do Histórico já vêm com o nome certo e a imagem
+    itens = sorted(solo.get("itens") or [], key=lambda i: -(i.get("qtd") or 0))
+    dano = h.get("dano") or {}
+    setup = []
+    if "prey" in h:
+        setup.append(historico.rotulo_prey(historico.normalizar_prey(h.get("prey"))))
+    if "charms" in h:
+        setup.append(preys_charms.rotulo_charms(preys_charms.normalizar_charms(h.get("charms"))))
+    if "roda" in h:
+        setup.append(roda.rotulo_roda(roda.normalizar_roda(h.get("roda"))))
+    if "set" in h:
+        setup.append(sets.rotulo_set(sets.normalizar_set(h.get("set"))))
+    if "postura" in h:
+        setup.append(posturas.rotulo_postura(posturas.normalizar_postura(h.get("postura"))))
+    return _detalhe({
+        "char": h.get("personagem"), "pt": len(membros) or (1 if solo else 0),
+        "resumo": resumo, "membros": membros, "solo": solo, "kills": kills, "itens": itens,
+        "elementos": [{"rotulo": e.get("rotulo"), "pct": (e.get("parte") or 0) * 100} for e in dano.get("elementos") or [] if isinstance(e, dict)],
+        "protecoes": [p.get("rotulo") for p in dano.get("protecoes") or [] if isinstance(p, dict)],
+        "setup": setup,
+    })
+
+
+def completar_detalhes(dados, obter_hunt):
+    """Hunts do Histórico ligadas a um serviço e ainda sem o painel ganham a cópia dele.
+    obter_hunt(id) -> registro do Histórico ou None (apagada: fica só o resumo)."""
+    for s in (dados or {}).get("servicos") or []:
+        for hu in (s.get("hunts") if isinstance(s, dict) and isinstance(s.get("hunts"), list) else []):
+            if isinstance(hu, dict) and hu.get("origem") == "historico" and hu.get("hunt_id") and not hu.get("detalhe"):
+                h = obter_hunt(str(hu["hunt_id"]))
+                if h:
+                    hu["detalhe"] = detalhe_hunt(h)
+    return dados
+
+
+# ---------------------------------------------------------------------------
 # o que o cliente vê (código + HTML)
 # ---------------------------------------------------------------------------
 def dados_cliente(dados, cliente_id, de="", ate="", hunts=True, pix=True):
@@ -242,7 +365,8 @@ def dados_cliente(dados, cliente_id, de="", ate="", hunts=True, pix=True):
         "servicos": [{
             "data": s["data"], "inicio": s["inicio"], "fim": s["fim"], "horas": s["horas"], "tc": s["tc"], "reais": s["reais"],
             "status": s["status"], "pago": s["pago"], "char": chars[s["char"]]["nome"] if s["char"] else "",
-            "hunts": [{k: h[k] for k in ("nome", "data", "minutos", "xp", "balance")} for h in s["hunts"]] if hunts else [],
+            "hunts": [{**{k: h[k] for k in ("nome", "data", "minutos", "xp", "balance")},
+                       **({"detalhe": h["detalhe"]} if h.get("detalhe") else {})} for h in s["hunts"]] if hunts else [],
         } for s in lista],
     }
 

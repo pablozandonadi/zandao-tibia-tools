@@ -77,6 +77,38 @@
   .abrir .acoes { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
   .erro { color: var(--bad); font-weight: 700; font-size: .85rem; }
   details > summary { cursor: pointer; font-weight: 700; color: var(--ink-dim); }
+  /* cartões das hunts (iguais aos do Histórico do app) e a aba de detalhes */
+  .hcards { display: grid; gap: 12px; }
+  .hcard { display: block; width: 100%; text-align: left; font: inherit; color: var(--ink); background: var(--surface-2); border: 2.5px solid var(--ink);
+    border-radius: 12px; padding: 12px 14px; box-shadow: 3px 3px 0 var(--ink); }
+  button.hcard { cursor: pointer; }
+  button.hcard:hover { border-color: var(--accent); box-shadow: 3px 3px 0 var(--accent); }
+  .htitulo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .htitulo b { font-family: var(--font-display); font-size: 1rem; font-weight: 400; margin-right: 4px; }
+  .chip.pt { background: var(--ink); color: #14171c; }
+  .chip.setup { font-family: var(--font-body); font-weight: 600; font-size: .72rem; }
+  .hnums { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; font-size: .85rem; }
+  .hnums b { font-family: var(--font-mono); }
+  .pos { color: var(--good); } .neg { color: var(--bad); }
+  .hmons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
+  .hmons img { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
+  .ver { display: inline-block; margin-top: 8px; font-weight: 700; font-size: .8rem; color: var(--accent); }
+  .hunt-link { cursor: pointer; } .hunt-link:hover b { color: var(--accent); }
+  .hunt .ver { margin-top: 0; font-family: var(--font-body); color: var(--accent); }
+  .voltar { margin-bottom: 14px; }
+  .mons { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+  .mon { display: flex; align-items: center; gap: 8px; font-size: .82rem; }
+  .mon img { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; flex: none; }
+  .mon b { font-family: var(--font-mono); }
+  .barras { display: grid; gap: 8px; }
+  .barra-linha { display: grid; grid-template-columns: 80px 1fr 52px; align-items: center; gap: 10px; font-size: .82rem; }
+  .barra-fundo { height: 10px; }
+  .barra-fundo span { display: block; height: 10px; background: var(--accent); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .barra-linha .n { text-align: right; font-family: var(--font-mono); }
+  tr.eu td { background: rgba(255,107,61,.08); }
+  .itens { columns: 3 200px; font-size: .8rem; }
+  .itens div { break-inside: avoid; padding: 2px 0; }
+  .itens b { font-family: var(--font-mono); }
   footer { margin-top: 26px; text-align: center; color: var(--ink-dim); font-size: .75rem; }
   footer a { color: var(--ink-dim); }
   .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--good); color: #062b19; border: 2.5px solid var(--ink);
@@ -207,7 +239,30 @@ async function lerCodigoServico(texto) {
       <div class="acoes"><button class="btn btn-primary" id="abrir">Abrir</button><span class="erro" id="erro">${esc(erro)}</span></div></details></div>`;
   }
 
+  let atual = null, listaHunts = [], rolagem = 0;
+  const sinal = (n) => (Number(n) || 0) < 0 ? 'neg' : 'pos';
+  const R = (h) => (h.detalhe && h.detalhe.resumo) || {};
+
+  function cartaoHunt(item, k) {
+    const h = item.h, det = h.detalhe, r = R(h);
+    const dur = r.duracao || (h.minutos ? horas(h.minutos / 60) : '');
+    const bal = r.balance ?? h.balance, nomes = det ? (det.membros || []).map((m) => m.nome) : [];
+    const mons = det ? (det.kills || []).filter((x) => x.imagem).slice(0, 8) : [];
+    const corpo = `<div class="htitulo"><b>${esc(h.nome || 'Hunt')}</b>${det && det.pt ? `<span class="chip pt">${det.pt > 1 ? 'PT ' + det.pt : 'Solo'}</span>` : ''}
+        ${det ? (det.setup || []).map((x) => `<span class="chip setup">${esc(x)}</span>`).join('') : ''}</div>
+      <div class="dim">${esc(h.data || '')}${det && det.char ? ' · ' + esc(det.char) : item.s.char ? ' · ' + esc(item.s.char) : ''}${nomes.length > 1 ? ` · ${nomes.length} membros: ${esc(nomes.join(', '))}` : ''}</div>
+      <div class="hnums">${dur ? `<span>Duração <b>${esc(dur)}</b></span>` : ''}<span>Balance <b class="${sinal(bal)}">${inteiro(bal)}</b></span>
+        ${r.lucro != null && nomes.length > 1 ? `<span>Lucro/membro <b class="${sinal(r.lucro)}">${inteiro(r.lucro)}</b></span>` : ''}
+        ${r.xp_h != null ? `<span>XP/h <b>${inteiro(r.xp_h)}</b></span>` : `<span>XP <b>${inteiro(h.xp)}</b></span>`}
+        ${r.balance_h != null ? `<span>Balance/h <b class="${sinal(r.balance_h)}">${inteiro(r.balance_h)}</b></span>` : ''}</div>
+      ${mons.length || (det && det.protecoes && det.protecoes.length) ? `<div class="hmons">${mons.map((x) => `<img src="${esc(x.imagem)}" alt="${esc(x.nome)}" title="${inteiro(x.kills)}x ${esc(x.nome)}" loading="lazy" onerror="this.remove()">`).join('')}
+        ${det && det.protecoes && det.protecoes.length ? `<span class="dim">🛡 ${esc(det.protecoes.join(', '))}</span>` : ''}</div>` : ''}`;
+    return det ? `<button class="hcard" data-hunt="${k}" aria-label="Ver detalhes da hunt ${esc(h.nome || '')}">${corpo}<span class="ver">Ver detalhes ›</span></button>`
+      : `<div class="hcard">${corpo}</div>`;
+  }
+
   function mostrar(d) {
+    atual = d;
     const ativos = d.servicos.filter((s) => s.status !== 'cancelado');
     const feitos = ativos.filter((s) => s.status === 'feito');
     const agendados = ativos.filter((s) => s.status === 'agendado');
@@ -230,15 +285,18 @@ async function lerCodigoServico(texto) {
         <div class="dim">Confira o nome de quem recebe no app do banco antes de pagar.</div></div></div>`;
     }
 
-    const linhas = ativos.slice().sort((a, b) => (b.data + b.inicio).localeCompare(a.data + a.inicio)).map((s, i) => {
+    const ordenados = ativos.slice().sort((a, b) => (b.data + b.inicio).localeCompare(a.data + a.inicio));
+    listaHunts = ordenados.flatMap((s) => (s.hunts || []).map((h) => ({ h, s })));
+    let k = 0;
+    const linhas = ordenados.map((s, i) => {
       const hs = s.hunts || [];
       const xp = soma(hs, 'xp'), bal = soma(hs, 'balance');
       return `<tr class="servico" data-i="${i}"><td>${hs.length ? '<span class="seta">▶</span> ' : ''}${diaSemana(s.data)} ${dataBr(s.data)}</td>
         <td class="n">${s.inicio ? esc(s.inicio) + (s.fim ? '–' + esc(s.fim) : '') : '—'}</td><td>${esc(s.char || '—')}</td>
         <td class="n">${horas(s.horas)}</td><td class="n esconde-mobile">${hs.length ? tibia(xp) + ' xp' : '—'}</td>
         <td class="n">${reais(s.reais)}<div class="dim">${inteiro(s.tc)} TC</div></td><td>${situacao(s)}</td></tr>`
-        + (hs.length ? `<tr class="hunts" data-de="${i}" hidden><td colspan="7">${hs.map((h) => `<div class="hunt"><b>${esc(h.nome || 'Hunt')}</b>
-          <span>${h.minutos ? horas(h.minutos / 60) : ''}</span><span>XP ${inteiro(h.xp)}</span><span>Balance ${inteiro(h.balance)}</span>${h.data ? `<span>${esc(h.data)}</span>` : ''}</div>`).join('')}
+        + (hs.length ? `<tr class="hunts" data-de="${i}" hidden><td colspan="7">${hs.map((h) => { const n = k++; return `<div class="hunt${h.detalhe ? ' hunt-link' : ''}" ${h.detalhe ? `data-hunt="${n}" role="button" tabindex="0"` : ''}><b>${esc(h.nome || 'Hunt')}</b>
+          <span>${h.minutos ? horas(h.minutos / 60) : ''}</span><span>XP ${inteiro(h.xp)}</span><span>Balance ${inteiro(h.balance)}</span>${h.data ? `<span>${esc(h.data)}</span>` : ''}${h.detalhe ? '<span class="ver">detalhes ›</span>' : ''}</div>`; }).join('')}
           ${hs.length > 1 ? `<div class="hunt dim">Total: ${inteiro(xp)} xp · balance ${inteiro(bal)}</div>` : ''}</td></tr>` : '');
     }).join('');
 
@@ -260,13 +318,71 @@ async function lerCodigoServico(texto) {
         <thead><tr><th>Dia</th><th class="n">Horário</th><th>Char</th><th class="n">Horas</th><th class="n esconde-mobile">XP</th><th class="n">Valor</th><th>Situação</th></tr></thead>
         <tbody>${linhas}</tbody></table></div>
         ${hunts.length ? '<p class="dim">Clique num serviço com ▶ para ver as hunts.</p>' : ''}</div>
+      ${listaHunts.length ? `<div class="card"><h2>Hunts</h2><div class="hcards">${listaHunts.map(cartaoHunt).join('')}</div>
+        ${listaHunts.some((x) => x.h.detalhe) ? '<p class="dim">Clique numa hunt para ver os detalhes.</p>' : ''}</div>` : ''}
       ${caixaAbrir(false)}
       <footer>Feito com o <a href="https://tibia-tudo.web.app/" target="_blank" rel="noopener">Tibia Tudo</a></footer>`;
     if (g) ligarGrafico(g.dias);
     ligar();
   }
 
+  function paginaHunt(k, empilhar = true) {
+    const item = listaHunts[k];
+    if (!item || !item.h.detalhe) return;
+    const h = item.h, s = item.s, det = h.detalhe, r = det.resumo || {}, solo = det.solo || {}, membros = det.membros || [];
+    if (empilhar) { rolagem = scrollY; try { history.pushState({ hunt: k }, ''); } catch (e) { /* sem histórico: só o Voltar */ } }
+    const tile = (rot, val, sub = '', cls = '') => `<div class="tile"><div class="rot">${rot}</div><div class="val ${cls}">${val}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
+    const pct = (n) => n ? ` <span class="dim esconde-mobile">(${Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%)</span>` : '';
+    const charHunt = (det.char || s.char || '').toLowerCase();
+    const maxEl = Math.max(1, ...(det.elementos || []).map((e) => e.pct || 0));
+    raiz.innerHTML = `
+      <button class="btn voltar" id="voltar">← Voltar ao service</button>
+      <div class="eyebrow">HUNT DO SERVICE · ${diaSemana(s.data)} ${dataBr(s.data)}${s.inicio ? ' ' + esc(s.inicio) : ''}</div>
+      <h1>${esc(h.nome || 'Hunt')}</h1>
+      <div class="dim">${esc(h.data || '')}${det.char || s.char ? ' · ' + esc(det.char || s.char) : ''}${det.pt ? ` · ${det.pt > 1 ? 'PT ' + det.pt : 'solo'}` : ''}${r.loot_type ? ' · loot ' + esc(r.loot_type) : ''}</div>
+      ${(det.setup || []).length ? `<div class="chars">${det.setup.map((x) => `<span class="chip setup">${esc(x)}</span>`).join('')}</div>` : ''}
+      <div class="tiles">
+        ${tile('Duração', esc(r.duracao || (h.minutos ? horas(h.minutos / 60) : '—')))}
+        ${r.xp != null || solo.xp != null ? tile('XP ganha', tibia(r.xp ?? solo.xp), r.xp_raw != null ? `raw ${tibia(r.xp_raw)}${r.xp_h != null ? ' · ' + tibia(r.xp_h) + '/h' : ''}` : '') : ''}
+        ${r.balance != null ? tile(membros.length > 1 ? 'Balance da party' : 'Balance', tibia(r.balance), r.balance_h != null ? tibia(r.balance_h) + '/h' : '', sinal(r.balance)) : ''}
+        ${membros.length > 1 && r.lucro != null ? tile('Lucro por membro', tibia(r.lucro), r.lucro_h != null ? tibia(r.lucro_h) + '/h' : '', sinal(r.lucro)) : ''}
+        ${r.loot != null ? tile('Loot', tibia(r.loot), r.supplies != null ? 'supplies ' + tibia(r.supplies) : '') : ''}
+        ${solo.kills_total ? tile('Monstros mortos', inteiro(solo.kills_total), solo.itens_total ? inteiro(solo.itens_total) + ' itens' : '') : ''}
+      </div>
+      ${membros.length ? `<div class="card"><h2>Party</h2><div style="overflow-x:auto"><table>
+        <thead><tr><th>Membro</th><th class="n">Dano</th><th class="n">Cura</th><th class="n esconde-mobile">Loot</th><th class="n esconde-mobile">Supplies</th><th class="n">Balance</th></tr></thead>
+        <tbody>${membros.map((m) => `<tr class="${m.nome.toLowerCase() === charHunt ? 'eu' : ''}"><td>${esc(m.nome)}${m.lider ? ' <span class="dim">★ líder</span>' : ''}</td>
+          <td class="n">${tibia(m.dano)}${pct(m.dano_pct)}</td><td class="n">${tibia(m.cura)}${pct(m.cura_pct)}</td>
+          <td class="n esconde-mobile">${tibia(m.loot)}</td><td class="n esconde-mobile">${tibia(m.supplies)}</td><td class="n ${sinal(m.balance)}" title="${inteiro(m.balance)}">${tibia(m.balance)}</td></tr>`).join('')}</tbody></table></div></div>`
+      : solo.dano != null ? `<div class="card"><h2>Dano e cura</h2><div class="hnums"><span>Dano <b>${inteiro(solo.dano)}</b></span>${solo.dano_h != null ? `<span>Dano/h <b>${inteiro(solo.dano_h)}</b></span>` : ''}
+          <span>Cura <b>${inteiro(solo.cura)}</b></span>${solo.cura_h != null ? `<span>Cura/h <b>${inteiro(solo.cura_h)}</b></span>` : ''}</div></div>` : ''}
+      ${(det.kills || []).length ? `<div class="card"><h2>Monstros mortos</h2><div class="mons">${det.kills.map((x) => `<div class="mon">${x.imagem ? `<img src="${esc(x.imagem)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span><b>${inteiro(x.kills)}x</b> ${esc(x.nome)}</span></div>`).join('')}</div></div>` : ''}
+      ${(det.elementos || []).length ? `<div class="card"><h2>Dano recebido por elemento</h2><div class="barras">${det.elementos.map((e) => `<div class="barra-linha"><span>${esc(e.rotulo)}</span>
+          <div class="barra-fundo"><span style="width:${(100 * (e.pct || 0) / maxEl).toFixed(1)}%"></span></div><span class="n">${Number(e.pct || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</span></div>`).join('')}</div>
+        ${(det.protecoes || []).length ? `<p class="dim">🛡 Proteções indicadas: ${esc(det.protecoes.join(', '))}</p>` : ''}</div>` : ''}
+      ${(det.itens || []).length ? `<div class="card"><details><summary>Itens dropados (${det.itens.length})</summary><div class="itens" style="margin-top:10px">${det.itens.map((i) => `<div><b>${inteiro(i.qtd)}x</b> ${esc(i.nome)}</div>`).join('')}</div></details></div>` : ''}
+      <footer>Feito com o <a href="https://tibia-tudo.web.app/" target="_blank" rel="noopener">Tibia Tudo</a></footer>`;
+    document.getElementById('voltar').addEventListener('click', () => { try { if (history.state && history.state.hunt != null) { history.back(); return; } } catch (e) { /* segue */ } voltar(); });
+    raiz.querySelectorAll('details').forEach((x) => x.addEventListener('toggle', avisarAltura));
+    scrollTo(0, 0);
+    if (noApp && parent !== window) parent.postMessage({ tipo: 'servico-cliente-topo' }, '*');
+    avisarAltura();
+  }
+
+  function voltar() {
+    if (!atual) return;
+    mostrar(atual);
+    scrollTo(0, rolagem);
+  }
+  window.addEventListener('popstate', (e) => {
+    if (e.state && e.state.hunt != null) paginaHunt(e.state.hunt, false); else voltar();
+  });
+
   function ligar() {
+    raiz.querySelectorAll('[data-hunt]').forEach((b) => {
+      b.addEventListener('click', (e) => { e.stopPropagation(); paginaHunt(+b.dataset.hunt); });
+      b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); paginaHunt(+b.dataset.hunt); } });
+    });
     raiz.querySelectorAll('[data-copiar]').forEach((b) => b.addEventListener('click', () => copiar(b.dataset.copiar)));
     raiz.querySelectorAll('tr.servico').forEach((tr) => tr.addEventListener('click', () => {
       const sub = raiz.querySelector(`tr.hunts[data-de="${tr.dataset.i}"]`); if (!sub) return;

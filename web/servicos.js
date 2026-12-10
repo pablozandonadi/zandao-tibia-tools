@@ -379,7 +379,7 @@
     if (!ed.hunts.length) return '<p class="dica">Nenhuma hunt ainda. Depois de caçar, salve a hunt no Hunt Analyser e ligue aqui pelo "Do Histórico".</p>';
     return ed.hunts.map((h, i) => `<div class="sv-hunt"><b>${esc(h.nome || 'Hunt')}</b><span>${h.minutos ? horas(h.minutos / 60) : ''}</span>
       <span>XP ${inteiro(h.xp)}</span><span>Balance ${inteiro(h.balance)}</span>${h.data ? `<span class="dica">${esc(h.data)}</span>` : ''}
-      ${h.origem === 'historico' ? '<span class="dica">📜 Histórico</span>' : ''}<button type="button" class="btn btn-sm" data-acao="tirar-hunt" data-i="${i}" aria-label="Tirar hunt">✕</button></div>`).join('')
+      ${h.origem === 'historico' ? `<span class="dica" title="O cliente vê o painel completo desta hunt">📜 Histórico${h.detalhe ? ' · painel completo' : ''}</span>` : ''}<button type="button" class="btn btn-sm" data-acao="tirar-hunt" data-i="${i}" aria-label="Tirar hunt">✕</button></div>`).join('')
       + (ed.hunts.length > 1 ? `<div class="sv-hunt dica">Total: ${inteiro(soma(ed.hunts, 'xp'))} xp · balance ${inteiro(soma(ed.hunts, 'balance'))}</div>` : '');
   }
   function recalcular() {
@@ -567,9 +567,10 @@
 
   // o HTML do cliente avisa a altura dele para o iframe crescer junto
   window.addEventListener('message', (e) => {
-    if (!e.data || e.data.tipo !== 'servico-cliente-altura') return;
     const f = root.querySelector('.sv-frame');
-    if (f && e.source === f.contentWindow) f.style.height = Math.max(300, Math.min(6000, +e.data.altura || 0) + 8) + 'px';
+    if (!e.data || !f || e.source !== f.contentWindow) return;
+    if (e.data.tipo === 'servico-cliente-altura') f.style.height = Math.max(300, Math.min(12000, +e.data.altura || 0) + 8) + 'px';
+    if (e.data.tipo === 'servico-cliente-topo') f.scrollIntoView({ block: 'start' });   // abriu os detalhes de uma hunt
   });
 
   // ----- eventos das janelas (o <dialog> fica fora da página) -----
