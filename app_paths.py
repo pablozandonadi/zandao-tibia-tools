@@ -6,7 +6,7 @@ import shutil
 import sys
 from versao import CANAL_APP
 PRIVATE_FILES = ('monitor-personagens.json','monitor-personagens.json.tmp','assistente-tibiano.json','assistente-tibiano.json.tmp','assistente-tibiano.json.antes-do-backup','historico_hunts.json','meus_personagens.json','settings.json','preferencias.json',
-    'hunt_atual.json','sets.json','rodas.json','audio_timers.json','world_board_registros.json',
+    'hunt_atual.json','sets.json','servicos.json','servicos.json.tmp','rodas.json','audio_timers.json','world_board_registros.json',
     'dados_embuimentos.json','precos_historico.json','sessoes_classificador.json','prints_schedule.json','mirrors.json','mirrors.json.bak',
     'voice-online.json','voice-online.dpapi','voice-online.tmp','voice-online.json.tmp','voice-online.dpapi.tmp','admin-online.dpapi','admin-online.dpapi.tmp',
     'voice-device.id','voice-device.id.tmp','conversao-tc.json','conversao-tc.tmp','market-conversao-tc.json','market-conversao-tc.tmp','recursos-dono.json','recursos-dono.json.tmp')

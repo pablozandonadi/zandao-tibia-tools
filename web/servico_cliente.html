@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Service de hunt · Tibia Tudo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Work+Sans:wght@400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  /* Página do CLIENTE do service: abre sozinha (sem o Tibia Tudo) e também dentro da aba Serviceiro do app.
+     Os dados vêm do código TTS1. (window.SERVICO_CODIGO no arquivo exportado, #código na URL ou colado na caixa). */
+  :root {
+    color-scheme: dark;
+    --bg: #14171c; --surface: #1b1f26; --surface-2: #0f1115;
+    --ink: #f3efe6; --ink-dim: #9aa1b0; --grid: #2a2f38;
+    --accent: #ff6b3d; --accent-2: #ffb703; --good: #3ecf8e; --bad: #ff6b6b;
+    --font-display: 'Archivo Black', 'Arial Black', sans-serif;
+    --font-body: 'Work Sans', system-ui, sans-serif;
+    --font-mono: 'Space Mono', Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+  body.no-app { padding: 28px 18px 40px; }
+  main { max-width: 920px; margin: 0 auto; }
+  .eyebrow { font-family: var(--font-mono); font-size: .72rem; letter-spacing: .12em; color: var(--accent); font-weight: 700; }
+  h1 { font-family: var(--font-display); font-size: 1.9rem; margin: 4px 0 2px; line-height: 1.1; }
+  h2 { font-family: var(--font-display); font-size: 1.05rem; margin: 0 0 10px; }
+  .dim { color: var(--ink-dim); font-size: .85rem; }
+  .card { background: var(--surface); border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: 4px 4px 0 var(--ink); padding: 16px 18px; margin-top: 16px; }
+  .card.destaque { box-shadow: 5px 5px 0 var(--accent); }
+  .chars { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chip { font-family: var(--font-mono); font-weight: 700; font-size: .75rem; padding: 4px 10px; border: 2px solid var(--ink); border-radius: 999px; white-space: nowrap; }
+  .chip.dim { border-color: var(--ink-dim); color: var(--ink-dim); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 18px; }
+  .tile { background: var(--surface); border: 2.5px solid var(--ink); border-radius: 12px; padding: 12px 14px; }
+  .tile .rot { font-size: .75rem; font-weight: 700; color: var(--ink-dim); }
+  .tile .val { font-family: var(--font-display); font-size: 1.55rem; margin-top: 2px; }
+  .tile .sub { font-family: var(--font-mono); font-size: .75rem; color: var(--ink-dim); }
+  .tile.apagar { border-color: var(--accent-2); }
+  .pix { display: grid; gap: 10px; }
+  .pix-linha { display: flex; gap: 8px; align-items: stretch; }
+  .pix-linha code { flex: 1; min-width: 0; background: var(--surface-2); border: 2px solid var(--ink-dim); border-radius: 8px; padding: 8px 10px;
+    font-family: var(--font-mono); font-size: .78rem; overflow-wrap: anywhere; }
+  .btn { font-family: var(--font-body); font-weight: 700; font-size: .8rem; color: var(--ink); background: var(--surface); border: 2.5px solid var(--ink);
+    border-radius: 9px; padding: 8px 14px; box-shadow: 3px 3px 0 var(--ink); cursor: pointer; white-space: nowrap; }
+  .btn:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 var(--ink); }
+  .btn-primary { background: var(--accent); color: #1a1108; }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  th { text-align: left; font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-dim); padding: 6px 8px; border-bottom: 2px solid var(--grid); }
+  td { padding: 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  td.n, th.n { text-align: right; font-family: var(--font-mono); white-space: nowrap; }
+  tr.servico { cursor: pointer; }
+  tr.servico:hover td { background: rgba(255,255,255,.03); }
+  tr.hunts td { background: var(--surface-2); padding: 6px 8px 10px 26px; }
+  .hunt { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .8rem; padding: 3px 0; }
+  .hunt b { font-weight: 600; }
+  .hunt span { font-family: var(--font-mono); color: var(--ink-dim); }
+  .sit { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-size: .78rem; white-space: nowrap; }
+  .sit.pago { color: var(--good); }
+  .sit.apagar { color: var(--accent-2); }
+  .sit.agendado { color: var(--ink-dim); }
+  .seta { color: var(--ink-dim); font-size: .7rem; }
+  /* gráfico: uma série (horas por dia), colunas finas, arredondadas só na ponta, tooltip ao passar o mouse */
+  .grafico { position: relative; }
+  .grafico svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .grafico .eixo { fill: var(--ink-dim); font-family: var(--font-mono); font-size: 11px; }
+  .grafico .grade { stroke: var(--grid); stroke-width: 1; }
+  .grafico .col { fill: var(--accent); }
+  .grafico .alvo { fill: transparent; cursor: default; }
+  .grafico .alvo:hover + .col, .grafico .col.on { fill: #ff8a63; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface-2); border: 2px solid var(--ink); border-radius: 8px; padding: 6px 9px;
+    font-size: .78rem; white-space: nowrap; transform: translate(-50%, -100%); margin-top: -8px; display: none; z-index: 2; }
+  .tip b { font-family: var(--font-mono); }
+  .abrir textarea { width: 100%; min-height: 80px; background: var(--surface-2); color: var(--ink); border: 2.5px solid var(--ink); border-radius: 8px;
+    padding: 8px 10px; font-family: var(--font-mono); font-size: .78rem; resize: vertical; }
+  .abrir .acoes { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .erro { color: var(--bad); font-weight: 700; font-size: .85rem; }
+  details > summary { cursor: pointer; font-weight: 700; color: var(--ink-dim); }
+  footer { margin-top: 26px; text-align: center; color: var(--ink-dim); font-size: .75rem; }
+  footer a { color: var(--ink-dim); }
+  .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--good); color: #062b19; border: 2.5px solid var(--ink);
+    border-radius: 10px; padding: 9px 16px; font-weight: 700; display: none; z-index: 5; }
+  @media (max-width: 600px) { h1 { font-size: 1.5rem; } .tiles { grid-template-columns: 1fr 1fr; gap: 8px; } .tile .val { font-size: 1.2rem; } .esconde-mobile { display: none; } .pix-linha { flex-direction: column; } }
+</style>
+</head>
+<body>
+<main id="raiz"></main>
+<div class="toast" id="toast"></div>
+<script>
+// ===== PIX-INICIO: Pix copia e cola (BR Code do Banco Central) com o valor a pagar =====
+function pixCampo(id, valor) { const v = String(valor); return id + String(v.length).padStart(2, '0') + v; }
+function pixCrc16(texto) {
+  let crc = 0xFFFF;
+  for (const b of new TextEncoder().encode(texto)) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0');
+}
+function pixLimpo(s, tam, padrao) {
+  const t = String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 .\-]/g, '').trim().slice(0, tam);
+  return t || padrao;
+}
+function pixCopiaECola({ chave, nome, cidade, valor }) {
+  const conta = pixCampo('00', 'br.gov.bcb.pix') + pixCampo('01', String(chave || '').trim());
+  const p = pixCampo('00', '01') + pixCampo('26', conta) + pixCampo('52', '0000') + pixCampo('53', '986')
+    + (valor > 0 ? pixCampo('54', Number(valor).toFixed(2)) : '') + pixCampo('58', 'BR')
+    + pixCampo('59', pixLimpo(nome, 25, 'RECEBEDOR')) + pixCampo('60', pixLimpo(cidade, 15, 'BRASIL'))
+    + pixCampo('62', pixCampo('05', '***')) + '6304';
+  return p + pixCrc16(p);
+}
+// ===== PIX-FIM =====
+
+// Código TTS1. = base64url(zlib(JSON)), gerado pelo servicos.py do app
+async function lerCodigoServico(texto) {
+  texto = String(texto || '').replace(/\s+/g, '');
+  if (!texto.startsWith('TTS1.')) throw new Error('Esse não é um código de serviço do Tibia Tudo (começa com TTS1.).');
+  try {
+    const b64 = texto.slice(5).replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(b64 + '='.repeat((4 - b64.length % 4) % 4));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    const fluxo = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+    const dados = JSON.parse(await new Response(fluxo).text());
+    if (!dados || !Array.isArray(dados.servicos)) throw new Error();
+    return dados;
+  } catch (e) {
+    throw new Error('Código incompleto ou corrompido: peça para copiarem de novo.');
+  }
+}
+// ===== CODIGO-FIM =====
+
+(() => {
+  const noApp = new URLSearchParams(location.search).get('app') === '1';   // dentro da aba Serviceiro do Tibia Tudo
+  document.body.classList.toggle('no-app', !noApp);
+  const raiz = document.getElementById('raiz');
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const reais = (n) => (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const inteiro = (n) => Math.round(Number(n) || 0).toLocaleString('pt-BR');
+  const horas = (h) => { const m = Math.round((Number(h) || 0) * 60); return `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
+  const tibia = (n) => { n = Number(n) || 0; const a = Math.abs(n), s = n < 0 ? '-' : '';
+    return a >= 1e6 ? s + (a / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + 'kk' : a >= 1e3 ? s + Math.round(a / 1e3) + 'k' : String(n); };
+  const dataBr = (d) => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '';
+  const diaSemana = (d) => ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(d + 'T12:00').getDay()];
+
+  function toast(msg) {
+    const t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block';
+    clearTimeout(t._h); t._h = setTimeout(() => (t.style.display = 'none'), 1800);
+  }
+  async function copiar(texto) {
+    try { await navigator.clipboard.writeText(texto); toast('Copiado!'); return; } catch (e) { /* dentro do app o iframe pode não ter a área de transferência */ }
+    const area = document.createElement('textarea'); area.value = texto; document.body.appendChild(area); area.select();
+    const ok = document.execCommand('copy'); area.remove(); toast(ok ? 'Copiado!' : 'Selecione e copie com Ctrl+C');
+  }
+
+  const lerCodigo = lerCodigoServico;
+
+  // ---------- gráfico: horas por dia ----------
+  function grafico(servicos) {
+    const porDia = new Map();
+    servicos.forEach((s) => { const d = porDia.get(s.data) || { h: 0, r: 0, n: 0 }; d.h += s.horas; d.r += s.reais; d.n++; porDia.set(s.data, d); });
+    const dias = [...porDia.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    if (dias.length < 2) return '';
+    const W = 860, H = 210, esq = 34, base = H - 26, topo = 12;
+    const max = Math.max(3, Math.ceil(Math.max(...dias.map(([, d]) => d.h))));
+    const passo = max <= 6 ? 1 : max <= 12 ? 2 : 4;
+    const banda = (W - esq) / dias.length, larg = Math.min(24, banda * 0.6);
+    const y = (h) => base - (h / max) * (base - topo);
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Horas de service por dia"><title>Horas de service por dia</title>`;
+    for (let v = 0; v <= max; v += passo) svg += `<line class="grade" x1="${esq}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="eixo" x="${esq - 8}" y="${y(v) + 4}" text-anchor="end">${v}h</text>`;
+    const cada = Math.ceil(dias.length / 12);   // no máximo ~12 datas escritas no eixo
+    dias.forEach(([data, d], i) => {
+      const cx = esq + banda * i + banda / 2, x = cx - larg / 2, yy = y(d.h), alt = base - yy, r = Math.min(4, alt, larg / 2);
+      const forma = `M${x},${base} V${yy + r} Q${x},${yy} ${x + r},${yy} H${x + larg - r} Q${x + larg},${yy} ${x + larg},${yy + r} V${base} Z`;
+      svg += `<rect class="alvo" x="${esq + banda * i}" y="${topo}" width="${banda}" height="${base - topo}" data-i="${i}"/><path class="col" d="${forma}"/>`;
+      if (i % cada === 0) svg += `<text class="eixo" x="${cx}" y="${H - 8}" text-anchor="middle">${dataBr(data)}</text>`;
+    });
+    svg += `<line x1="${esq}" x2="${W}" y1="${base}" y2="${base}" stroke="var(--ink-dim)" stroke-width="1.5"/></svg>`;
+    const html = `<div class="card"><h2>Horas por dia</h2><div class="grafico">${svg}<div class="tip"></div></div></div>`;
+    return { html, dias };
+  }
+  function ligarGrafico(dias) {
+    const caixa = raiz.querySelector('.grafico'); if (!caixa) return;
+    const tip = caixa.querySelector('.tip');
+    caixa.addEventListener('mousemove', (e) => {
+      const alvo = e.target.closest('.alvo');
+      caixa.querySelectorAll('.col.on').forEach((c) => c.classList.remove('on'));
+      if (!alvo) { tip.style.display = 'none'; return; }
+      const [data, d] = dias[+alvo.dataset.i];
+      alvo.nextElementSibling.classList.add('on');
+      const r = caixa.getBoundingClientRect();
+      tip.innerHTML = `${diaSemana(data)} ${dataBr(data)} · <b>${horas(d.h)}</b> · ${reais(d.r)}${d.n > 1 ? ` · ${d.n} serviços` : ''}`;
+      tip.style.left = (e.clientX - r.left) + 'px'; tip.style.top = (e.clientY - r.top) + 'px'; tip.style.display = 'block';
+    });
+    caixa.addEventListener('mouseleave', () => { tip.style.display = 'none'; caixa.querySelectorAll('.col.on').forEach((c) => c.classList.remove('on')); });
+  }
+
+  function situacao(s) {
+    if (s.status === 'agendado') return `<span class="sit agendado">📅 Agendado</span>`;
+    return s.pago ? `<span class="sit pago">✓ Pago</span>` : `<span class="sit apagar">⏳ A pagar</span>`;
+  }
+
+  function caixaAbrir(aberta, erro = '') {
+    return `<div class="card abrir"><details ${aberta ? 'open' : ''}><summary>${aberta ? 'Cole o código do seu service' : 'Abrir outro código'}</summary>
+      <p class="dim">Quem fez o seu service manda um código que começa com <b>TTS1.</b> (ou este arquivo .html já com ele dentro).</p>
+      <textarea id="codigo" placeholder="TTS1.…" spellcheck="false"></textarea>
+      <div class="acoes"><button class="btn btn-primary" id="abrir">Abrir</button><span class="erro" id="erro">${esc(erro)}</span></div></details></div>`;
+  }
+
+  function mostrar(d) {
+    const ativos = d.servicos.filter((s) => s.status !== 'cancelado');
+    const feitos = ativos.filter((s) => s.status === 'feito');
+    const agendados = ativos.filter((s) => s.status === 'agendado');
+    const soma = (lista, k) => lista.reduce((t, s) => t + (Number(s[k]) || 0), 0);
+    const pagos = ativos.filter((s) => s.pago);
+    const aPagar = feitos.filter((s) => !s.pago);
+    const valorAPagar = soma(aPagar, 'reais');
+    const hunts = ativos.flatMap((s) => s.hunts || []);
+    const sv = d.serviceiro || {};
+    const per = d.periodo || {};
+    const periodo = per.de || per.ate ? `${per.de ? dataBr(per.de) + '/' + per.de.slice(0, 4) : 'início'} até ${per.ate ? dataBr(per.ate) + '/' + per.ate.slice(0, 4) : 'hoje'}` : 'todos os serviços';
+    const g = grafico(ativos);
+
+    let pix = '';
+    if (sv.pix) {
+      const cola = valorAPagar > 0 ? pixCopiaECola({ chave: sv.pix, nome: sv.pix_nome || sv.nome, cidade: sv.pix_cidade, valor: valorAPagar }) : '';
+      pix = `<div class="card destaque"><h2>${valorAPagar > 0 ? `Pagar ${reais(valorAPagar)} via Pix` : 'Pix de quem fez o service'}</h2><div class="pix">
+        <div><div class="dim">Chave Pix${sv.pix_nome ? ' · ' + esc(sv.pix_nome) : ''}</div><div class="pix-linha"><code>${esc(sv.pix)}</code><button class="btn" data-copiar="${esc(sv.pix)}">Copiar chave</button></div></div>
+        ${cola ? `<div><div class="dim">Pix copia e cola (já com o valor)</div><div class="pix-linha"><code>${esc(cola)}</code><button class="btn btn-primary" data-copiar="${esc(cola)}">Copiar</button></div></div>` : ''}
+        <div class="dim">Confira o nome de quem recebe no app do banco antes de pagar.</div></div></div>`;
+    }
+
+    const linhas = ativos.slice().sort((a, b) => (b.data + b.inicio).localeCompare(a.data + a.inicio)).map((s, i) => {
+      const hs = s.hunts || [];
+      const xp = soma(hs, 'xp'), bal = soma(hs, 'balance');
+      return `<tr class="servico" data-i="${i}"><td>${hs.length ? '<span class="seta">▶</span> ' : ''}${diaSemana(s.data)} ${dataBr(s.data)}</td>
+        <td class="n">${s.inicio ? esc(s.inicio) + (s.fim ? '–' + esc(s.fim) : '') : '—'}</td><td>${esc(s.char || '—')}</td>
+        <td class="n">${horas(s.horas)}</td><td class="n esconde-mobile">${hs.length ? tibia(xp) + ' xp' : '—'}</td>
+        <td class="n">${reais(s.reais)}<div class="dim">${inteiro(s.tc)} TC</div></td><td>${situacao(s)}</td></tr>`
+        + (hs.length ? `<tr class="hunts" data-de="${i}" hidden><td colspan="7">${hs.map((h) => `<div class="hunt"><b>${esc(h.nome || 'Hunt')}</b>
+          <span>${h.minutos ? horas(h.minutos / 60) : ''}</span><span>XP ${inteiro(h.xp)}</span><span>Balance ${inteiro(h.balance)}</span>${h.data ? `<span>${esc(h.data)}</span>` : ''}</div>`).join('')}
+          ${hs.length > 1 ? `<div class="hunt dim">Total: ${inteiro(xp)} xp · balance ${inteiro(bal)}</div>` : ''}</td></tr>` : '');
+    }).join('');
+
+    raiz.innerHTML = `
+      <div class="eyebrow">TIBIA TUDO · SERVICE DE HUNT</div>
+      <h1>${esc(d.cliente || 'Seu service')}</h1>
+      <div class="dim">${sv.nome ? `Feito por <b>${esc(sv.nome)}</b> · ` : ''}${esc(periodo)}${d.gerado ? ' · atualizado em ' + esc(dataBr(d.gerado.slice(0, 10))) + ' ' + esc(d.gerado.slice(11, 16)) : ''}</div>
+      ${(d.chars || []).length ? `<div class="chars">${d.chars.map((c) => `<span class="chip">${esc(c.nome)}${c.vocacao || c.level ? ` · ${esc(c.vocacao)} ${c.level || ''}` : ''}${c.mundo ? ' · ' + esc(c.mundo) : ''}</span>`).join('')}</div>` : ''}
+      <div class="tiles">
+        <div class="tile"><div class="rot">Horas feitas</div><div class="val">${horas(soma(feitos, 'horas'))}</div><div class="sub">${feitos.length} serviço${feitos.length === 1 ? '' : 's'}${agendados.length ? ` · +${horas(soma(agendados, 'horas'))} agendadas` : ''}</div></div>
+        <div class="tile"><div class="rot">Valor do período</div><div class="val">${reais(soma(ativos, 'reais'))}</div><div class="sub">${inteiro(soma(ativos, 'tc'))} TC</div></div>
+        <div class="tile"><div class="rot">Já pago</div><div class="val">${reais(soma(pagos, 'reais'))}</div><div class="sub">${pagos.length} serviço${pagos.length === 1 ? '' : 's'}</div></div>
+        <div class="tile apagar"><div class="rot">A pagar</div><div class="val">${reais(valorAPagar)}</div><div class="sub">${inteiro(soma(aPagar, 'tc'))} TC · só serviços feitos</div></div>
+        ${hunts.length ? `<div class="tile"><div class="rot">XP nas hunts</div><div class="val">${tibia(soma(hunts, 'xp'))}</div><div class="sub">${hunts.length} hunt${hunts.length === 1 ? '' : 's'} · balance ${tibia(soma(hunts, 'balance'))}</div></div>` : ''}
+      </div>
+      ${pix}
+      ${g ? g.html : ''}
+      <div class="card"><h2>Serviços</h2><div style="overflow-x:auto"><table>
+        <thead><tr><th>Dia</th><th class="n">Horário</th><th>Char</th><th class="n">Horas</th><th class="n esconde-mobile">XP</th><th class="n">Valor</th><th>Situação</th></tr></thead>
+        <tbody>${linhas}</tbody></table></div>
+        ${hunts.length ? '<p class="dim">Clique num serviço com ▶ para ver as hunts.</p>' : ''}</div>
+      ${caixaAbrir(false)}
+      <footer>Feito com o <a href="https://tibia-tudo.web.app/" target="_blank" rel="noopener">Tibia Tudo</a></footer>`;
+    if (g) ligarGrafico(g.dias);
+    ligar();
+  }
+
+  function ligar() {
+    raiz.querySelectorAll('[data-copiar]').forEach((b) => b.addEventListener('click', () => copiar(b.dataset.copiar)));
+    raiz.querySelectorAll('tr.servico').forEach((tr) => tr.addEventListener('click', () => {
+      const sub = raiz.querySelector(`tr.hunts[data-de="${tr.dataset.i}"]`); if (!sub) return;
+      sub.hidden = !sub.hidden; const seta = tr.querySelector('.seta'); if (seta) seta.textContent = sub.hidden ? '▶' : '▼';
+      avisarAltura();
+    }));
+    const botao = document.getElementById('abrir');
+    if (botao) botao.addEventListener('click', () => abrir(document.getElementById('codigo').value, true));
+    raiz.querySelectorAll('details').forEach((d) => d.addEventListener('toggle', avisarAltura));
+    avisarAltura();
+  }
+
+  function avisarAltura() {   // dentro do app: o iframe cresce junto com a página
+    if (noApp && parent !== window) parent.postMessage({ tipo: 'servico-cliente-altura', altura: document.documentElement.scrollHeight }, '*');
+  }
+
+  async function abrir(texto, daCaixa = false) {
+    try {
+      mostrar(await lerCodigo(texto));
+      if (daCaixa) scrollTo(0, 0);
+    } catch (e) {
+      if (daCaixa && document.getElementById('erro')) { document.getElementById('erro').textContent = e.message; return; }
+      raiz.innerHTML = `<div class="eyebrow">TIBIA TUDO · SERVICE DE HUNT</div><h1>Seu service</h1>${caixaAbrir(true, texto ? e.message : '')}`;
+      ligar();
+    }
+  }
+
+  abrir(window.SERVICO_CODIGO || decodeURIComponent(location.hash.slice(1)));
+  window.addEventListener('hashchange', () => abrir(decodeURIComponent(location.hash.slice(1))));
+})();
+</script>
+</body>
+</html>

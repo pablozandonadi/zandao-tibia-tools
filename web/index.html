@@ -762,6 +762,7 @@
 <link rel="stylesheet" href="world_board.css">
 <link rel="stylesheet" href="mensagem_automatica.css">
 <link rel="stylesheet" href="network.css">
+<link rel="stylesheet" href="servicos.css">
 <link rel="stylesheet" href="brand.css">
 <script defer src="brand.js"></script>
 <link rel="stylesheet" href="assistente.css">
@@ -784,6 +785,7 @@
     <div class="nav-item" tabindex="0" data-pagina="criaturas" title="Planejar dano da hunt"><span class="nav-icon" aria-hidden="true">🐉</span><span class="txt"> Criaturas da hunt</span></div>
     <div class="nav-item" tabindex="0" data-pagina="wod" title="Wheel of Destiny — planner oficial do tibia.com e Optimizer"><span class="nav-icon" aria-hidden="true">🛞</span><span class="txt"> Wheel of Destiny</span></div>
     <div class="nav-item" tabindex="0" data-pagina="hist" title="Histórico de hunts"><span class="nav-icon" aria-hidden="true">📜</span><span class="txt"> Histórico</span></div>
+    <div class="nav-item" tabindex="0" data-pagina="servicos" title="Serviceiro — clientes, dias, horários e valores dos services"><span class="nav-icon" aria-hidden="true">💼</span><span class="txt"> Serviceiro</span></div>
     <div class="nav-item" tabindex="0" data-pagina="radio" title="Brasil Hits"><span class="nav-icon" aria-hidden="true">📻</span><span class="txt"> Rádio</span></div>
     <div class="nav-item" tabindex="0" data-pagina="mirror" title="Mirror — recortes do Tibia"><span class="nav-icon" aria-hidden="true">▣</span><span class="txt"> Mirror</span></div>
     <div class="nav-item" tabindex="0" data-pagina="audio" title="Timers de áudio"><span class="nav-icon" aria-hidden="true">🔔</span><span class="txt"> Timers</span></div>
@@ -832,6 +834,7 @@
       </div>
     </section>
     <section class="page" id="page-rede"></section>
+    <section class="page" id="page-servicos"></section>
     <section class="page shown" id="page-zandaobot">
       <h1 class="titulo">Home</h1>
       <div class="card calmo">
@@ -1503,6 +1506,7 @@ function irPara(pagina) {
   if (pagina === 'guildstats') gsLoad();
   if (pagina === 'zandaobot') zbLoad();
   if (pagina === 'hist') carregarHistorico();
+  if (pagina === 'servicos' && window.svCarregar) svCarregar();
   if (pagina === 'config') abrirConfiguracoes();
   if (pagina === 'wod') wodAbrirMenu();
   if (pagina === 'mensagens' && window.maPainelCarregar) maPainelCarregar();
@@ -3835,6 +3839,7 @@ else window.addEventListener('pywebviewready', iniciar);
 <script src="mensagem_automatica.js"></script>
 <script src="world_board.js"></script>
 <script src="network.js"></script>
+<script src="servicos.js"></script>
 <script src="zandaobot.js"></script>
 <script src="criaturas.js"></script>
 <script src="obs_painel.js"></script>

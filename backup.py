@@ -40,6 +40,7 @@ ITENS = {
     "rodas": "Minhas rodas (Wheel of Destiny)",
     "sets": "Meus sets de equipamento",
     "classificador": "Sessões do classificador de dano (logs e resultados por hunt)",
+    "servicos": "Serviceiro: clientes, serviços e hunts",
 }
 
 

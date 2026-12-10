@@ -24,6 +24,8 @@ rodas.json.tmp
 cache_roda/
 sets.json
 sets.json.tmp
+servicos.json
+servicos.json.tmp
 cache_itens_set.json
 audio_timers.json
 sons/

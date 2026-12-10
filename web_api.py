@@ -52,6 +52,7 @@ import precos
 import preys_charms
 import roda
 import roda as roda_mod
+import servicos
 import sets
 import stats_set
 import tibia_info
@@ -1118,6 +1119,72 @@ class API:
     def hunt_ultimo_set(self, personagem=""):
         return sets.normalizar_set(self._ultimo_campo("set", personagem))   # hunts antigas guardavam os consumíveis como texto
 
+    # ================= Serviceiro: clientes, serviços (dia/hora/valor) e as hunts de cada um =================
+    def servicos_carregar(self):
+        try:
+            return {"ok": True, "dados": servicos.carregar()}
+        except ValueError as e:
+            return {"ok": False, "erro": str(e)}
+
+    def servicos_salvar(self, dados):
+        try:
+            return {"ok": True, "dados": servicos.salvar(dados)}
+        except OSError:
+            return {"ok": False, "erro": "Não consegui salvar os serviços."}
+
+    def servicos_hunts_historico(self, personagem=""):
+        """Hunts salvas no Histórico (as do char primeiro) para ligar a um serviço."""
+        todas = historico.ordenar(historico.carregar())
+        lista = [servicos.hunt_do_historico(h) for h in todas[:200]]
+        alvo = (personagem or "").strip().lower()
+        if alvo:
+            lista.sort(key=lambda h: h["personagem"].lower() != alvo)   # sort estável: mantém a data dentro de cada grupo
+        return lista[:80]
+
+    def servicos_codigo(self, cliente_id, de="", ate="", hunts=True, pix=True):
+        try:
+            payload = servicos.dados_cliente(servicos.carregar(), cliente_id, de, ate, bool(hunts), bool(pix))
+        except ValueError as e:
+            return {"ok": False, "erro": str(e)}
+        return {"ok": True, "codigo": servicos.codigo(payload), "servicos": len(payload["servicos"])}
+
+    def servicos_ler_codigo(self, texto):
+        try:
+            return {"ok": True, "dados": servicos.ler_codigo(texto)}
+        except ValueError as e:
+            return {"ok": False, "erro": str(e)}
+
+    def _salvar_texto(self, nome, tipos, conteudo):
+        tipo = getattr(getattr(webview, "FileDialog", None), "SAVE", None) or webview.SAVE_DIALOG
+        r = self._window.create_file_dialog(tipo, save_filename=nome, file_types=tipos)
+        if not r:
+            return {"ok": False, "cancelado": True}
+        caminho = r if isinstance(r, str) else r[0]
+        try:
+            with open(caminho, "w", encoding="utf-8", newline="") as f:
+                f.write(conteudo)
+        except OSError as e:
+            return {"ok": False, "erro": str(e)}
+        return {"ok": True, "caminho": caminho}
+
+    def servicos_exportar_html(self, cliente_id, de="", ate="", hunts=True, pix=True):
+        """O "dashboard" para o cliente que não tem o Tibia Tudo: um .html com o código dentro."""
+        try:
+            dados = servicos.carregar()
+            payload = servicos.dados_cliente(dados, cliente_id, de, ate, bool(hunts), bool(pix))
+            html = servicos.html_cliente(servicos.codigo(payload))
+        except (ValueError, OSError) as e:
+            return {"ok": False, "erro": str(e)}
+        nome = f"service-{servicos.nome_arquivo(payload['cliente'])}-{date.today():%Y-%m-%d}.html"
+        return self._salvar_texto(nome, ("Página (*.html)",), html)
+
+    def servicos_exportar_csv(self):
+        try:
+            texto = servicos.csv_planilha(servicos.carregar())
+        except ValueError as e:
+            return {"ok": False, "erro": str(e)}
+        return self._salvar_texto(f"servicos-{date.today():%Y-%m-%d}.csv", ("Planilha (*.csv)",), texto)
+
     # ----- Character Sets: cadastro em Configurações; os itens vêm da TibiaWiki (cache por slot) -----
     def set_listar(self):
         return sets.listar()
@@ -1863,7 +1930,7 @@ class API:
     def _caminhos_backup(self):
         return {"world_board": world_board.ARQUIVO, "historico": historico.HIST_PATH, "personagens": personagens.ARQUIVO, "embuimentos": DADOS_PATH,
                 "prints": organizer.SETTINGS_PATH, "prints_rotina": prints_schedule.ARQUIVO, "janela": PREFS_PATH, "audio": audio_timers.ARQUIVO, "mirror": mirror_core.ARQUIVO,
-                "assistente": os.path.join(BASE_DIR,"assistente-tibiano.json"), "precos": precos.PRECOS_PATH, "rodas": roda.RODAS_PATH, "sets": sets.SETS_PATH, "classificador": classificador.SESSOES_PATH}
+                "assistente": os.path.join(BASE_DIR,"assistente-tibiano.json"), "precos": precos.PRECOS_PATH, "rodas": roda.RODAS_PATH, "sets": sets.SETS_PATH, "classificador": classificador.SESSOES_PATH, "servicos": servicos.ARQUIVO}
 
     def config_exportar(self):
         pacote = backup.exportar(self._caminhos_backup(), VERSAO_APP)
