@@ -2,7 +2,7 @@
 
 servicos.json (pasta de dados do app):
 {"formato": "tibia-tudo-servicos", "versao": 1,
- "perfil":   {"nome", "pix", "pix_nome", "pix_cidade", "tc_bloco": 250, "horas_bloco": 3, "reais_bloco": 50},
+ "perfil":   {"pix", "pix_tipo", "tc_bloco": 250, "horas_bloco": 3, "reais_bloco": 50},
  "clientes": [{"id", "nome", "contato", "pix", "obs", "tc_bloco", "reais_bloco", "chars": [{"id", "nome", "vocacao", "level", "mundo"}]}],
  "servicos": [{"id", "cliente", "char", "data": "AAAA-MM-DD", "inicio": "HH:MM", "fim": "HH:MM", "horas", "tc", "reais",
                "status": "agendado|feito|cancelado", "pago", "obs",
@@ -32,7 +32,7 @@ MODELO_CLIENTE = os.path.join(resource_dir(), "web", "servico_cliente.html")
 FORMATO = "tibia-tudo-servicos"
 PREFIXO_CODIGO = "TTS1."
 STATUS = ("agendado", "feito", "cancelado")
-PERFIL_PADRAO = {"nome": "", "pix": "", "pix_tipo": "", "pix_nome": "", "pix_cidade": "", "tc_bloco": 250, "horas_bloco": 3, "reais_bloco": 50}
+PERFIL_PADRAO = {"pix": "", "pix_tipo": "", "tc_bloco": 250, "horas_bloco": 3, "reais_bloco": 50}
 TIPOS_PIX = ("", "celular", "cpf", "cnpj", "email", "aleatoria")   # "" = descobrir pelo formato
 SCRIPT_PIX_QR = os.path.join(resource_dir(), "web", "pix_qr.js")
 _DATA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -97,11 +97,8 @@ def valor_sugerido(perfil, cliente, horas):
 def _perfil(p):
     p = p if isinstance(p, dict) else {}
     return {
-        "nome": _texto(p.get("nome"), 40),
         "pix": _texto(p.get("pix"), 77),            # chave Pix tem no máximo 77 caracteres
         "pix_tipo": p.get("pix_tipo") if p.get("pix_tipo") in TIPOS_PIX else "",
-        "pix_nome": _texto(p.get("pix_nome"), 25),  # o Pix copia e cola aceita até 25 no nome
-        "pix_cidade": _texto(p.get("pix_cidade"), 15),
         "tc_bloco": _inteiro(p.get("tc_bloco"), 0, 100000) or PERFIL_PADRAO["tc_bloco"],
         "horas_bloco": _numero(p.get("horas_bloco"), 0, 24) or PERFIL_PADRAO["horas_bloco"],
         "reais_bloco": _numero(p.get("reais_bloco"), 0, 100000) or PERFIL_PADRAO["reais_bloco"],
@@ -401,9 +398,9 @@ def dados_cliente(dados, cliente_id, de="", ate="", hunts=True, pix=True):
     if not lista:
         raise ValueError("Esse cliente não tem serviços nesse período.")
     perfil = dados["perfil"]
-    serviceiro = {"nome": perfil["nome"]}
+    serviceiro = {}   # só a chave: o banco mostra ao cliente o nome do dono dela
     if pix and perfil["pix"]:
-        serviceiro.update(pix=chave_pix(perfil["pix"], perfil["pix_tipo"])[0], pix_nome=perfil["pix_nome"], pix_cidade=perfil["pix_cidade"])
+        serviceiro["pix"] = chave_pix(perfil["pix"], perfil["pix_tipo"])[0]
     usados = []
     for s in lista:
         if s["char"] and s["char"] not in usados:

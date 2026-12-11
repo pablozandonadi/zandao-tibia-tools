@@ -177,8 +177,10 @@ class TestPixEExportar(unittest.TestCase):
         b["perfil"].update(pix="(65) 99999-8888", pix_tipo="celular")
         self.assertEqual(servicos.normalizar(b)["perfil"]["pix_tipo"], "celular")
         self.assertEqual(servicos.normalizar({**b, "perfil": {**b["perfil"], "pix_tipo": "xyz"}})["perfil"]["pix_tipo"], "")
-        d = servicos.dados_cliente(servicos.normalizar(b), "c1")
-        self.assertEqual(d["serviceiro"]["pix"], "+5565999998888")
+        n = servicos.normalizar(b)
+        self.assertEqual(set(n["perfil"]), {"pix", "pix_tipo", "tc_bloco", "horas_bloco", "reais_bloco"})   # sem nome/cidade
+        d = servicos.dados_cliente(n, "c1")
+        self.assertEqual(d["serviceiro"], {"pix": "+5565999998888"})
 
     def test_html_leva_o_qr_dentro_e_o_modo_pdf(self):
         cod = servicos.codigo(servicos.dados_cliente(_base(), "c1"))

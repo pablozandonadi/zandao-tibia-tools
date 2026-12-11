@@ -306,17 +306,15 @@
         <div class="sv-form">${campo('horas_bloco', 'Horas por bloco', 'inputmode="decimal"')}${campo('tc_bloco', 'TC por bloco', 'inputmode="numeric"')}${campo('reais_bloco', 'R$ por bloco', 'inputmode="decimal"')}</div>
         <p class="dica" id="sv-preco-previa"></p></div>
       <div class="card calmo"><h2 class="sub">Seu Pix (aparece para o cliente)</h2>
-        <div class="sv-form">${campo('nome', 'Seu nome / nick (como o cliente vê)')}${campo('pix', 'Chave Pix', 'placeholder="celular com DDD, CPF, e-mail ou aleatória"')}
+        <div class="sv-form">${campo('pix', 'Chave Pix', 'placeholder="celular com DDD, CPF, e-mail ou aleatória"')}
           <label><span class="campo-label">Tipo da chave</span><select data-perfil="pix_tipo">${[['', 'Descobrir sozinho'], ['celular', 'Celular'], ['cpf', 'CPF'], ['cnpj', 'CNPJ'], ['email', 'E-mail'], ['aleatoria', 'Aleatória']]
-            .map(([v, t]) => `<option value="${v}" ${(p.pix_tipo || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-          ${campo('pix_nome', 'Nome de quem recebe (até 25)', 'maxlength="25"')}${campo('pix_cidade', 'Cidade (até 15)', 'maxlength="15"')}</div>
-        <p class="dica">O HTML e o PDF do cliente levam o <b>QR code</b> e o <b>Pix copia e cola</b> já com o valor que falta pagar. Celular pode ser digitado com DDD (ex.: 65 99999-8888): o app põe o +55.</p>
+            .map(([v, t]) => `<option value="${v}" ${(p.pix_tipo || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
         <div class="sv-pix-previa" id="sv-pix-previa"></div></div>
       <div class="acoes"><button class="btn btn-primary" data-acao="salvar-perfil">Salvar</button><button class="btn" data-acao="csv">⬇ Planilha (.csv)</button>
         <span class="dica">O backup de tudo (com os serviços) fica em Configurações › Backup.</span></div>`;
   }
   let pixPreviaN = 0;
-  async function previaPix() {   // QR do Pix sem valor: dá para apontar o app do banco e conferir nome e chave
+  async function previaPix() {   // QR de 1 bloco (R$ por bloco): aponta o app do banco e confere nome e valor
     const el = root.querySelector('#sv-pix-previa'); if (!el) return;
     const v = (k) => (root.querySelector(`[data-perfil="${k}"]`) || {}).value || '';
     const n = ++pixPreviaN;
@@ -325,8 +323,10 @@
     if (n !== pixPreviaN || !r) return;
     const nomes = { celular: 'celular', cpf: 'CPF', cnpj: 'CNPJ', email: 'e-mail', aleatoria: 'chave aleatória' };
     let qr = '';
-    try { qr = qrSvg(pixCopiaECola({ chave: r.chave, nome: v('pix_nome') || v('nome'), cidade: v('pix_cidade') }), 'QR code do seu Pix'); } catch (e) { qr = ''; }
-    el.innerHTML = `${qr ? `<div class="sv-qr">${qr}</div>` : ''}<div><b>Teste antes de mandar:</b> aponte o app do seu banco para este QR (não precisa pagar) e confira se aparece o seu nome.
+    const valor = Math.round((Number(String(v('reais_bloco')).replace(',', '.')) || 0) * 100) / 100;
+    try { qr = qrSvg(pixCopiaECola({ chave: r.chave, valor }), 'QR code do seu Pix'); } catch (e) { qr = ''; }
+    el.innerHTML = `${qr ? `<div class="sv-qr">${qr}</div>` : ''}<div><b>Teste${valor > 0 ? ` com ${reais(valor)} (1 bloco)` : ''}:</b> aponte o app do seu banco para este QR e confira se aparece o seu nome${valor > 0 ? ' e o valor' : ''} (não precisa pagar).
+      <div class="dica">No cliente, o QR já vai com o valor que falta pagar.</div>
       <div class="dica">Chave que vai no QR: <code>${esc(r.chave)}</code> · ${esc(nomes[r.tipo] || r.tipo)}${v('pix_tipo') ? '' : ' (descoberto pelo formato: se estiver errado, escolha o tipo)'}</div></div>`;
   }
   function previaPreco() {
