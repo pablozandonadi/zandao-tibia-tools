@@ -392,10 +392,15 @@ def ler_codigo(texto):
 
 
 def html_cliente(codigo_txt, modelo=None):
-    """O HTML do cliente com o código embutido: ele só dá dois cliques no arquivo."""
+    """O HTML do cliente com o código embutido: ele só dá dois cliques no arquivo.
+    Leva também os dados já abertos (SERVICO_DADOS): o celular não precisa descompactar o código
+    (iPhone com iOS antigo e o visualizador do WhatsApp não têm o DecompressionStream)."""
     with open(modelo or MODELO_CLIENTE, "r", encoding="utf-8") as f:
         html = f.read()
-    tag = "<script>window.SERVICO_CODIGO = " + json.dumps(codigo_txt) + ";</script>\n"
+    dados = json.dumps(ler_codigo(codigo_txt), ensure_ascii=True, separators=(",", ":"))
+    dados = dados.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")   # nada fecha o <script>
+    tag = ("<script>window.SERVICO_DADOS = " + dados + ";\n"
+           "window.SERVICO_CODIGO = " + json.dumps(codigo_txt) + ";</script>\n")
     if "</head>" not in html:
         raise ValueError("Modelo do HTML do cliente sem </head>.")
     return html.replace("</head>", tag + "</head>", 1)

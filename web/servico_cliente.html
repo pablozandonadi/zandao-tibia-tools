@@ -61,6 +61,8 @@
   .sit.apagar { color: var(--accent-2); }
   .sit.agendado { color: var(--ink-dim); }
   .seta { color: var(--ink-dim); font-size: .7rem; }
+  td.dia { white-space: nowrap; }
+  .so-mobile { display: none; }
   /* gráfico: uma série (horas por dia), colunas finas, arredondadas só na ponta, tooltip ao passar o mouse */
   .grafico { position: relative; }
   .grafico svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -113,7 +115,7 @@
   footer a { color: var(--ink-dim); }
   .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--good); color: #062b19; border: 2.5px solid var(--ink);
     border-radius: 10px; padding: 9px 16px; font-weight: 700; display: none; z-index: 5; }
-  @media (max-width: 600px) { h1 { font-size: 1.5rem; } .tiles { grid-template-columns: 1fr 1fr; gap: 8px; } .tile .val { font-size: 1.2rem; } .esconde-mobile { display: none; } .pix-linha { flex-direction: column; } }
+  @media (max-width: 600px) { h1 { font-size: 1.5rem; } .tiles { grid-template-columns: 1fr 1fr; gap: 8px; } .tile .val { font-size: 1.2rem; } .esconde-mobile { display: none; } .so-mobile { display: block; } td, th { padding: 7px 5px; } tr.hunts td { padding-left: 12px; } .card { padding: 14px 12px; } .pix-linha { flex-direction: column; } }
 </style>
 </head>
 <body>
@@ -144,21 +146,113 @@ function pixCopiaECola({ chave, nome, cidade, valor }) {
 }
 // ===== PIX-FIM =====
 
+// Descompactador zlib (RFC 1950/1951) em JavaScript puro, no jeito do puff.c do zlib. Serve para celular sem o
+// DecompressionStream do navegador (iPhone com iOS anterior ao 16.4, visualizador de arquivos do WhatsApp...).
+function inflarZlib(dados) {
+  const LBASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+  const LEXT = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+  const DBASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+  const DEXT = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+  const ORDEM = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+  if (dados.length < 2 || (dados[0] & 15) !== 8 || ((dados[0] << 8) | dados[1]) % 31) throw new Error('não é zlib');
+  let pos = 2, buf = 0, nbits = 0;
+  const saida = [];
+  const bit = () => {
+    if (!nbits) { if (pos >= dados.length) throw new Error('acabou no meio'); buf = dados[pos++]; nbits = 8; }
+    const b = buf & 1; buf >>= 1; nbits--; return b;
+  };
+  const ler = (n) => { let v = 0; for (let i = 0; i < n; i++) v |= bit() << i; return v; };
+  const arvore = (tams) => {   // Huffman canônico: quantos códigos de cada tamanho + símbolos em ordem
+    const cont = new Array(16).fill(0), offs = new Array(16).fill(0), simb = [];
+    tams.forEach((t) => { cont[t]++; });
+    cont[0] = 0;
+    for (let i = 1; i < 16; i++) offs[i] = offs[i - 1] + cont[i - 1];
+    tams.forEach((t, s) => { if (t) simb[offs[t]++] = s; });
+    return { cont, simb };
+  };
+  const simbolo = (a) => {
+    let cod = 0, prim = 0, ind = 0;
+    for (let tam = 1; tam < 16; tam++) {
+      cod |= bit();
+      const c = a.cont[tam];
+      if (cod - prim < c) return a.simb[ind + cod - prim];
+      ind += c; prim = (prim + c) << 1; cod <<= 1;
+    }
+    throw new Error('código inválido');
+  };
+  let ultimo = 0;
+  while (!ultimo) {
+    ultimo = ler(1);
+    const tipo = ler(2);
+    if (tipo === 0) {   // bloco guardado sem compressão
+      nbits = 0;
+      if (pos + 4 > dados.length) throw new Error('acabou no meio');
+      const n = dados[pos] | (dados[pos + 1] << 8); pos += 4;
+      if (pos + n > dados.length) throw new Error('acabou no meio');
+      for (let i = 0; i < n; i++) saida.push(dados[pos++]);
+      continue;
+    }
+    let lit, dist;
+    if (tipo === 1) {   // códigos fixos
+      const t = [];
+      for (let i = 0; i < 288; i++) t.push(i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8);
+      lit = arvore(t); dist = arvore(new Array(30).fill(5));
+    } else if (tipo === 2) {   // códigos dinâmicos
+      const nlit = ler(5) + 257, ndist = ler(5) + 1, ncod = ler(4) + 4;
+      const tc = new Array(19).fill(0);
+      for (let i = 0; i < ncod; i++) tc[ORDEM[i]] = ler(3);
+      const ac = arvore(tc), tams = [];
+      while (tams.length < nlit + ndist) {
+        const s = simbolo(ac);
+        if (s < 16) tams.push(s);
+        else if (s === 16) { if (!tams.length) throw new Error('repetição sem anterior'); const ant = tams[tams.length - 1]; for (let r = 3 + ler(2); r > 0; r--) tams.push(ant); }
+        else if (s === 17) { for (let r = 3 + ler(3); r > 0; r--) tams.push(0); }
+        else { for (let r = 11 + ler(7); r > 0; r--) tams.push(0); }
+      }
+      lit = arvore(tams.slice(0, nlit)); dist = arvore(tams.slice(nlit, nlit + ndist));
+    } else throw new Error('bloco inválido');
+    for (;;) {
+      const s = simbolo(lit);
+      if (s < 256) { saida.push(s); continue; }
+      if (s === 256) break;
+      const i = s - 257;
+      if (i >= 29) throw new Error('tamanho inválido');
+      const n = LBASE[i] + ler(LEXT[i]);
+      const d = simbolo(dist);
+      if (d >= 30) throw new Error('distância inválida');
+      const dd = DBASE[d] + ler(DEXT[d]);
+      if (dd > saida.length) throw new Error('distância antes do começo');
+      for (let k = 0; k < n; k++) saida.push(saida[saida.length - dd]);
+    }
+  }
+  return new Uint8Array(saida);
+}
+
+// O que vem do app: os dados do arquivo exportado (já abertos) ou o código colado. Confere o formato mínimo.
+function conferirDadosServico(dados) {
+  if (!dados || typeof dados !== 'object' || !Array.isArray(dados.servicos)) throw new Error('Código incompleto ou corrompido: peça para copiarem de novo.');
+  return dados;
+}
+
 // Código TTS1. = base64url(zlib(JSON)), gerado pelo servicos.py do app
 async function lerCodigoServico(texto) {
   texto = String(texto || '').replace(/\s+/g, '');
   if (!texto.startsWith('TTS1.')) throw new Error('Esse não é um código de serviço do Tibia Tudo (começa com TTS1.).');
+  let dados;
   try {
     const b64 = texto.slice(5).replace(/-/g, '+').replace(/_/g, '/');
     const bin = atob(b64 + '='.repeat((4 - b64.length % 4) % 4));
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-    const fluxo = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
-    const dados = JSON.parse(await new Response(fluxo).text());
-    if (!dados || !Array.isArray(dados.servicos)) throw new Error();
-    return dados;
+    let json = null;
+    if (typeof DecompressionStream === 'function') {   // o do navegador, quando existe
+      try { json = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).text(); } catch (e) { json = null; }
+    }
+    if (json === null) json = new TextDecoder().decode(inflarZlib(bytes));   // celular antigo: o nosso
+    dados = JSON.parse(json);
   } catch (e) {
-    throw new Error('Código incompleto ou corrompido: peça para copiarem de novo.');
+    dados = null;
   }
+  return conferirDadosServico(dados);
 }
 // ===== CODIGO-FIM =====
 
@@ -291,8 +385,9 @@ async function lerCodigoServico(texto) {
     const linhas = ordenados.map((s, i) => {
       const hs = s.hunts || [];
       const xp = soma(hs, 'xp'), bal = soma(hs, 'balance');
-      return `<tr class="servico" data-i="${i}"><td>${hs.length ? '<span class="seta">▶</span> ' : ''}${diaSemana(s.data)} ${dataBr(s.data)}</td>
-        <td class="n">${s.inicio ? esc(s.inicio) + (s.fim ? '–' + esc(s.fim) : '') : '—'}</td><td>${esc(s.char || '—')}</td>
+      const horario = s.inicio ? esc(s.inicio) + (s.fim ? '–' + esc(s.fim) : '') : '';
+      return `<tr class="servico" data-i="${i}"><td class="dia">${hs.length ? '<span class="seta">▶</span> ' : ''}${diaSemana(s.data)} ${dataBr(s.data)}${horario ? `<div class="dim so-mobile">${horario}</div>` : ''}</td>
+        <td class="n esconde-mobile">${horario || '—'}</td><td class="esconde-mobile">${esc(s.char || '—')}</td>
         <td class="n">${horas(s.horas)}</td><td class="n esconde-mobile">${hs.length ? tibia(xp) + ' xp' : '—'}</td>
         <td class="n">${reais(s.reais)}<div class="dim">${inteiro(s.tc)} TC</div></td><td>${situacao(s)}</td></tr>`
         + (hs.length ? `<tr class="hunts" data-de="${i}" hidden><td colspan="7">${hs.map((h) => { const n = k++; return `<div class="hunt${h.detalhe ? ' hunt-link' : ''}" ${h.detalhe ? `data-hunt="${n}" role="button" tabindex="0"` : ''}><b>${esc(h.nome || 'Hunt')}</b>
@@ -315,7 +410,7 @@ async function lerCodigoServico(texto) {
       ${pix}
       ${g ? g.html : ''}
       <div class="card"><h2>Serviços</h2><div style="overflow-x:auto"><table>
-        <thead><tr><th>Dia</th><th class="n">Horário</th><th>Char</th><th class="n">Horas</th><th class="n esconde-mobile">XP</th><th class="n">Valor</th><th>Situação</th></tr></thead>
+        <thead><tr><th>Dia</th><th class="n esconde-mobile">Horário</th><th class="esconde-mobile">Char</th><th class="n">Horas</th><th class="n esconde-mobile">XP</th><th class="n">Valor</th><th>Situação</th></tr></thead>
         <tbody>${linhas}</tbody></table></div>
         ${hunts.length ? '<p class="dim">Clique num serviço com ▶ para ver as hunts.</p>' : ''}</div>
       ${listaHunts.length ? `<div class="card"><h2>Hunts</h2><div class="hcards">${listaHunts.map(cartaoHunt).join('')}</div>
@@ -401,7 +496,7 @@ async function lerCodigoServico(texto) {
 
   async function abrir(texto, daCaixa = false) {
     try {
-      mostrar(await lerCodigo(texto));
+      mostrar(typeof texto === 'object' && texto ? conferirDadosServico(texto) : await lerCodigo(texto));
       if (daCaixa) scrollTo(0, 0);
     } catch (e) {
       if (daCaixa && document.getElementById('erro')) { document.getElementById('erro').textContent = e.message; return; }
@@ -410,7 +505,7 @@ async function lerCodigoServico(texto) {
     }
   }
 
-  abrir(window.SERVICO_CODIGO || decodeURIComponent(location.hash.slice(1)));
+  abrir(window.SERVICO_DADOS || window.SERVICO_CODIGO || decodeURIComponent(location.hash.slice(1)));
   window.addEventListener('hashchange', () => abrir(decodeURIComponent(location.hash.slice(1))));
 })();
 </script>

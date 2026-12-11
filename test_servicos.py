@@ -142,6 +142,11 @@ class TestCliente(unittest.TestCase):
         html = servicos.html_cliente(cod)
         self.assertIn('window.SERVICO_CODIGO = "' + cod + '";', html)
         self.assertLess(html.index("SERVICO_CODIGO"), html.index("</head>"))
+        # os dados vão já abertos (celular sem descompactador) e nada dentro deles fecha o <script>
+        ini = html.index("window.SERVICO_DADOS = ") + len("window.SERVICO_DADOS = ")
+        bloco = html[ini:html.index(";\n", ini)]
+        self.assertEqual(json.loads(bloco), servicos.ler_codigo(cod))
+        self.assertNotIn("<", bloco)
 
     def test_hunt_do_historico(self):
         h = {"id": "abc", "nome": "Roshamuul", "personagem": "Fulano Knight", "data_hunt": "2026-12-08 14:00",
