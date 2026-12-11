@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import servicos
 
@@ -155,6 +156,80 @@ class TestCliente(unittest.TestCase):
         self.assertEqual((r["hunt_id"], r["minutos"], r["xp"], r["balance"], r["origem"]), ("abc", 181, 8000000, -5000, "historico"))
         s = servicos.normalizar({**_base(), "servicos": [{**_base()["servicos"][0], "hunts": [r]}]})["servicos"][0]
         self.assertEqual(s["hunts"][0]["hunt_id"], "abc")
+
+
+class TestPixEExportar(unittest.TestCase):
+    def test_chave_pix(self):
+        c = servicos.chave_pix
+        self.assertEqual(c("(65) 99999-8888", "celular"), ("+5565999998888", "celular"))
+        self.assertEqual(c("65 99999-8888"), ("+5565999998888", "celular"))        # 11 números que não são CPF
+        self.assertEqual(c("+55 65 99999-8888"), ("+5565999998888", "celular"))
+        self.assertEqual(c("5565999998888"), ("+5565999998888", "celular"))
+        self.assertEqual(c("529.982.247-25"), ("52998224725", "cpf"))             # CPF válido
+        self.assertEqual(c("52998224725", "celular"), ("+5552998224725", "celular"))  # o tipo escolhido manda
+        self.assertEqual(c("11.222.333/0001-81"), ("11222333000181", "cnpj"))
+        self.assertEqual(c(" Zandao@Exemplo.com "), ("zandao@exemplo.com", "email"))
+        self.assertEqual(c("123E4567-E12B-12D1-A456-426655440000"), ("123e4567-e12b-12d1-a456-426655440000", "aleatoria"))
+        self.assertEqual(c(""), ("", ""))
+
+    def test_perfil_guarda_o_tipo_e_o_cliente_recebe_a_chave_certa(self):
+        b = _base()
+        b["perfil"].update(pix="(65) 99999-8888", pix_tipo="celular")
+        self.assertEqual(servicos.normalizar(b)["perfil"]["pix_tipo"], "celular")
+        self.assertEqual(servicos.normalizar({**b, "perfil": {**b["perfil"], "pix_tipo": "xyz"}})["perfil"]["pix_tipo"], "")
+        d = servicos.dados_cliente(servicos.normalizar(b), "c1")
+        self.assertEqual(d["serviceiro"]["pix"], "+5565999998888")
+
+    def test_html_leva_o_qr_dentro_e_o_modo_pdf(self):
+        cod = servicos.codigo(servicos.dados_cliente(_base(), "c1"))
+        html = servicos.html_cliente(cod)
+        self.assertNotIn('<script src="pix_qr.js"></script>', html)   # arquivo sozinho: nada de fora
+        self.assertIn("function qrGerar", html)
+        self.assertIn("function pixCopiaECola", html)
+        self.assertNotIn("window.SERVICO_PDF = true", html)
+        self.assertIn("window.SERVICO_PDF = true;", servicos.html_cliente(cod, pdf=True))
+
+    def test_hunt_sozinha(self):
+        reg = TestPainelDaHunt()._registro()
+        d = servicos.dados_hunt(reg)
+        self.assertEqual((d["tipo"], d["hunt"]["nome"], d["hunt"]["detalhe"]["pt"]), ("hunt", "norcferatu pt 4x", 4))
+        self.assertEqual(servicos.ler_codigo(servicos.codigo(d))["hunt"]["detalhe"]["char"], "Zandao")
+        with self.assertRaises(ValueError):
+            servicos.dados_hunt({"id": "vazia"})
+
+    def test_api_sem_metodo_repetido(self):
+        # um def repetido na classe API esconde o primeiro sem erro nenhum (já aconteceu com hunt_exportar)
+        import ast
+        import collections
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web_api.py"), encoding="utf-8") as f:
+            arvore = ast.parse(f.read())
+        api = next(c for c in arvore.body if isinstance(c, ast.ClassDef) and c.name == "API")
+        nomes = collections.Counter(f.name for f in api.body if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)))
+        self.assertEqual([n for n, q in nomes.items() if q > 1], [])
+
+    def test_pdf_pelo_edge(self):
+        import exportar_pdf
+        pasta = tempfile.mkdtemp()
+        try:
+            chamadas = []
+
+            def edge_falso(cmd, **kw):
+                chamadas.append(cmd)
+                saida = next(x.split("=", 1)[1] for x in cmd if x.startswith("--print-to-pdf="))
+                with open(saida, "wb") as f:
+                    f.write(b"%PDF-1.7 teste")
+
+            destino = os.path.join(pasta, "service.pdf")
+            exportar_pdf.html_para_pdf("<html>oi</html>", destino, edge="msedge.exe", rodar=edge_falso)
+            with open(destino, "rb") as f:
+                self.assertEqual(f.read(5), b"%PDF-")
+            self.assertTrue(any(x.startswith("--user-data-dir=") for x in chamadas[0]))   # não usa o perfil do usuário
+            with self.assertRaises(RuntimeError):   # Edge não gerou nada
+                exportar_pdf.html_para_pdf("<html></html>", destino, edge="msedge.exe", rodar=lambda cmd, **kw: None)
+            with mock.patch.object(exportar_pdf, "achar_edge", return_value=None), self.assertRaises(RuntimeError):
+                exportar_pdf.html_para_pdf("<html></html>", destino)
+        finally:
+            shutil.rmtree(pasta, ignore_errors=True)
 
 
 class TestPainelDaHunt(unittest.TestCase):

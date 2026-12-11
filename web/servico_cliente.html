@@ -111,6 +111,21 @@
   .itens { columns: 3 200px; font-size: .8rem; }
   .itens div { break-inside: avoid; padding: 2px 0; }
   .itens b { font-family: var(--font-mono); }
+  .pix-qr { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
+  .qr { width: 190px; background: #fff; border: 2.5px solid var(--ink); border-radius: 10px; padding: 4px; line-height: 0; }
+  .qr svg { width: 100%; height: auto; display: block; }
+  .qr-legenda { font-size: .75rem; color: var(--ink-dim); text-align: center; margin-top: 6px; max-width: 190px; }
+  .pdf-hunt { break-before: page; page-break-before: always; padding-top: 4px; }
+  body.pdf .btn, body.pdf .so-tela, body.pdf .abrir, body.pdf .ver, body.pdf .seta { display: none !important; }
+  body.pdf tr.hunts[hidden] { display: table-row; }
+  @page { size: A4; margin: 10mm; }
+  @media print {
+    html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: var(--bg); }
+    body.no-app { padding: 0; }
+    .card, .tile, .hcard, tr { break-inside: avoid; page-break-inside: avoid; }
+    .btn, .abrir { display: none !important; }
+  }
+  @media (max-width: 600px) { .pix-qr { grid-template-columns: 1fr; justify-items: center; } }
   footer { margin-top: 26px; text-align: center; color: var(--ink-dim); font-size: .75rem; }
   footer a { color: var(--ink-dim); }
   .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--good); color: #062b19; border: 2.5px solid var(--ink);
@@ -121,31 +136,9 @@
 <body>
 <main id="raiz"></main>
 <div class="toast" id="toast"></div>
+<script src="pix_qr.js"></script>
 <script>
-// ===== PIX-INICIO: Pix copia e cola (BR Code do Banco Central) com o valor a pagar =====
-function pixCampo(id, valor) { const v = String(valor); return id + String(v.length).padStart(2, '0') + v; }
-function pixCrc16(texto) {
-  let crc = 0xFFFF;
-  for (const b of new TextEncoder().encode(texto)) {
-    crc ^= b << 8;
-    for (let i = 0; i < 8; i++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
-  }
-  return crc.toString(16).toUpperCase().padStart(4, '0');
-}
-function pixLimpo(s, tam, padrao) {
-  const t = String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 .\-]/g, '').trim().slice(0, tam);
-  return t || padrao;
-}
-function pixCopiaECola({ chave, nome, cidade, valor }) {
-  const conta = pixCampo('00', 'br.gov.bcb.pix') + pixCampo('01', String(chave || '').trim());
-  const p = pixCampo('00', '01') + pixCampo('26', conta) + pixCampo('52', '0000') + pixCampo('53', '986')
-    + (valor > 0 ? pixCampo('54', Number(valor).toFixed(2)) : '') + pixCampo('58', 'BR')
-    + pixCampo('59', pixLimpo(nome, 25, 'RECEBEDOR')) + pixCampo('60', pixLimpo(cidade, 15, 'BRASIL'))
-    + pixCampo('62', pixCampo('05', '***')) + '6304';
-  return p + pixCrc16(p);
-}
-// ===== PIX-FIM =====
-
+// ===== CODIGO-INICIO =====
 // Descompactador zlib (RFC 1950/1951) em JavaScript puro, no jeito do puff.c do zlib. Serve para celular sem o
 // DecompressionStream do navegador (iPhone com iOS anterior ao 16.4, visualizador de arquivos do WhatsApp...).
 function inflarZlib(dados) {
@@ -230,7 +223,8 @@ function inflarZlib(dados) {
 
 // O que vem do app: os dados do arquivo exportado (já abertos) ou o código colado. Confere o formato mínimo.
 function conferirDadosServico(dados) {
-  if (!dados || typeof dados !== 'object' || !Array.isArray(dados.servicos)) throw new Error('Código incompleto ou corrompido: peça para copiarem de novo.');
+  const ok = dados && typeof dados === 'object' && (dados.tipo === 'hunt' ? dados.hunt && dados.hunt.detalhe : Array.isArray(dados.servicos));
+  if (!ok) throw new Error('Código incompleto ou corrompido: peça para copiarem de novo.');
   return dados;
 }
 
@@ -258,7 +252,9 @@ async function lerCodigoServico(texto) {
 
 (() => {
   const noApp = new URLSearchParams(location.search).get('app') === '1';   // dentro da aba Serviceiro do Tibia Tudo
+  const pdf = window.SERVICO_PDF === true;   // o app gera o PDF imprimindo esta página: tudo aberto, sem botões
   document.body.classList.toggle('no-app', !noApp);
+  document.body.classList.toggle('pdf', pdf);
   const raiz = document.getElementById('raiz');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const reais = (n) => (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -357,6 +353,14 @@ async function lerCodigoServico(texto) {
 
   function mostrar(d) {
     atual = d;
+    if (d.tipo === 'hunt') {   // exportada do Hunt Analyser / Histórico: só a hunt
+      document.title = (d.hunt.nome || 'Hunt') + ' · Tibia Tudo';
+      listaHunts = [{ h: d.hunt, s: {} }];
+      raiz.innerHTML = htmlHunt(listaHunts[0], { topo: 'TIBIA TUDO · HUNT' }) + rodape;
+      raiz.querySelectorAll('details').forEach((x) => x.addEventListener('toggle', avisarAltura));
+      avisarAltura();
+      return;
+    }
     const ativos = d.servicos.filter((s) => s.status !== 'cancelado');
     const feitos = ativos.filter((s) => s.status === 'feito');
     const agendados = ativos.filter((s) => s.status === 'agendado');
@@ -371,12 +375,16 @@ async function lerCodigoServico(texto) {
     const g = grafico(ativos);
 
     let pix = '';
-    if (sv.pix) {
-      const cola = valorAPagar > 0 ? pixCopiaECola({ chave: sv.pix, nome: sv.pix_nome || sv.nome, cidade: sv.pix_cidade, valor: valorAPagar }) : '';
-      pix = `<div class="card destaque"><h2>${valorAPagar > 0 ? `Pagar ${reais(valorAPagar)} via Pix` : 'Pix de quem fez o service'}</h2><div class="pix">
+    if (sv.pix) {   // o QR do Pix de quem fez o service fica sempre no HTML (com o valor quando há o que pagar)
+      const cola = pixCopiaECola({ chave: sv.pix, nome: sv.pix_nome || sv.nome, cidade: sv.pix_cidade, valor: valorAPagar > 0 ? valorAPagar : 0 });
+      let qr = '';
+      try { qr = qrSvg(cola, 'QR code do Pix'); } catch (e) { qr = ''; }
+      pix = `<div class="card destaque"><h2>${valorAPagar > 0 ? `Pagar ${reais(valorAPagar)} via Pix` : 'Pix de quem fez o service'}</h2><div class="pix-qr">
+        ${qr ? `<div><div class="qr">${qr}</div><div class="qr-legenda">${valorAPagar > 0 ? `Aponte a câmera do app do banco: já vem com ${reais(valorAPagar)}` : 'Aponte a câmera do app do banco e digite o valor'}</div></div>` : ''}
+        <div class="pix">
         <div><div class="dim">Chave Pix${sv.pix_nome ? ' · ' + esc(sv.pix_nome) : ''}</div><div class="pix-linha"><code>${esc(sv.pix)}</code><button class="btn" data-copiar="${esc(sv.pix)}">Copiar chave</button></div></div>
-        ${cola ? `<div><div class="dim">Pix copia e cola (já com o valor)</div><div class="pix-linha"><code>${esc(cola)}</code><button class="btn btn-primary" data-copiar="${esc(cola)}">Copiar</button></div></div>` : ''}
-        <div class="dim">Confira o nome de quem recebe no app do banco antes de pagar.</div></div></div>`;
+        <div><div class="dim">Pix copia e cola${valorAPagar > 0 ? ' (já com o valor)' : ''}</div><div class="pix-linha"><code>${esc(cola)}</code><button class="btn btn-primary" data-copiar="${esc(cola)}">Copiar</button></div></div>
+        <div class="dim">Confira o nome de quem recebe no app do banco antes de pagar.</div></div></div></div>`;
     }
 
     const ordenados = ativos.slice().sort((a, b) => (b.data + b.inicio).localeCompare(a.data + a.inicio));
@@ -390,7 +398,7 @@ async function lerCodigoServico(texto) {
         <td class="n esconde-mobile">${horario || '—'}</td><td class="esconde-mobile">${esc(s.char || '—')}</td>
         <td class="n">${horas(s.horas)}</td><td class="n esconde-mobile">${hs.length ? tibia(xp) + ' xp' : '—'}</td>
         <td class="n">${reais(s.reais)}<div class="dim">${inteiro(s.tc)} TC</div></td><td>${situacao(s)}</td></tr>`
-        + (hs.length ? `<tr class="hunts" data-de="${i}" hidden><td colspan="7">${hs.map((h) => { const n = k++; return `<div class="hunt${h.detalhe ? ' hunt-link' : ''}" ${h.detalhe ? `data-hunt="${n}" role="button" tabindex="0"` : ''}><b>${esc(h.nome || 'Hunt')}</b>
+        + (hs.length ? `<tr class="hunts" data-de="${i}" ${pdf ? "" : "hidden"}><td colspan="7">${hs.map((h) => { const n = k++; return `<div class="hunt${h.detalhe ? ' hunt-link' : ''}" ${h.detalhe ? `data-hunt="${n}" role="button" tabindex="0"` : ''}><b>${esc(h.nome || 'Hunt')}</b>
           <span>${h.minutos ? horas(h.minutos / 60) : ''}</span><span>XP ${inteiro(h.xp)}</span><span>Balance ${inteiro(h.balance)}</span>${h.data ? `<span>${esc(h.data)}</span>` : ''}${h.detalhe ? '<span class="ver">detalhes ›</span>' : ''}</div>`; }).join('')}
           ${hs.length > 1 ? `<div class="hunt dim">Total: ${inteiro(xp)} xp · balance ${inteiro(bal)}</div>` : ''}</td></tr>` : '');
     }).join('');
@@ -412,27 +420,24 @@ async function lerCodigoServico(texto) {
       <div class="card"><h2>Serviços</h2><div style="overflow-x:auto"><table>
         <thead><tr><th>Dia</th><th class="n esconde-mobile">Horário</th><th class="esconde-mobile">Char</th><th class="n">Horas</th><th class="n esconde-mobile">XP</th><th class="n">Valor</th><th>Situação</th></tr></thead>
         <tbody>${linhas}</tbody></table></div>
-        ${hunts.length ? '<p class="dim">Clique num serviço com ▶ para ver as hunts.</p>' : ''}</div>
+        ${hunts.length && !pdf ? '<p class="dim">Clique num serviço com ▶ para ver as hunts.</p>' : ''}</div>
       ${listaHunts.length ? `<div class="card"><h2>Hunts</h2><div class="hcards">${listaHunts.map(cartaoHunt).join('')}</div>
-        ${listaHunts.some((x) => x.h.detalhe) ? '<p class="dim">Clique numa hunt para ver os detalhes.</p>' : ''}</div>` : ''}
-      ${caixaAbrir(false)}
-      <footer>Feito com o <a href="https://tibia-tudo.web.app/" target="_blank" rel="noopener">Tibia Tudo</a></footer>`;
+        ${listaHunts.some((x) => x.h.detalhe) && !pdf ? '<p class="dim">Clique numa hunt para ver os detalhes.</p>' : ''}</div>` : ''}
+      ${pdf ? listaHunts.filter((x) => x.h.detalhe).map((x) => `<section class="pdf-hunt">${htmlHunt(x)}</section>`).join('') : caixaAbrir(false)}
+      ${rodape}`;
     if (g) ligarGrafico(g.dias);
     ligar();
   }
 
-  function paginaHunt(k, empilhar = true) {
-    const item = listaHunts[k];
-    if (!item || !item.h.detalhe) return;
-    const h = item.h, s = item.s, det = h.detalhe, r = det.resumo || {}, solo = det.solo || {}, membros = det.membros || [];
-    if (empilhar) { rolagem = scrollY; try { history.pushState({ hunt: k }, ''); } catch (e) { /* sem histórico: só o Voltar */ } }
+  function htmlHunt(item, { voltar = false, topo = '' } = {}) {
+    const h = item.h, s = item.s || {}, det = h.detalhe, r = det.resumo || {}, solo = det.solo || {}, membros = det.membros || [];
     const tile = (rot, val, sub = '', cls = '') => `<div class="tile"><div class="rot">${rot}</div><div class="val ${cls}">${val}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
     const pct = (n) => n ? ` <span class="dim esconde-mobile">(${Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%)</span>` : '';
     const charHunt = (det.char || s.char || '').toLowerCase();
     const maxEl = Math.max(1, ...(det.elementos || []).map((e) => e.pct || 0));
-    raiz.innerHTML = `
-      <button class="btn voltar" id="voltar">← Voltar ao service</button>
-      <div class="eyebrow">HUNT DO SERVICE · ${diaSemana(s.data)} ${dataBr(s.data)}${s.inicio ? ' ' + esc(s.inicio) : ''}</div>
+    return `
+      ${voltar ? '<button class="btn voltar" id="voltar">← Voltar ao service</button>' : ''}
+      <div class="eyebrow">${topo || `HUNT DO SERVICE · ${diaSemana(s.data)} ${dataBr(s.data)}${s.inicio ? ' ' + esc(s.inicio) : ''}`}</div>
       <h1>${esc(h.nome || 'Hunt')}</h1>
       <div class="dim">${esc(h.data || '')}${det.char || s.char ? ' · ' + esc(det.char || s.char) : ''}${det.pt ? ` · ${det.pt > 1 ? 'PT ' + det.pt : 'solo'}` : ''}${r.loot_type ? ' · loot ' + esc(r.loot_type) : ''}</div>
       ${(det.setup || []).length ? `<div class="chars">${det.setup.map((x) => `<span class="chip setup">${esc(x)}</span>`).join('')}</div>` : ''}
@@ -455,8 +460,15 @@ async function lerCodigoServico(texto) {
       ${(det.elementos || []).length ? `<div class="card"><h2>Dano recebido por elemento</h2><div class="barras">${det.elementos.map((e) => `<div class="barra-linha"><span>${esc(e.rotulo)}</span>
           <div class="barra-fundo"><span style="width:${(100 * (e.pct || 0) / maxEl).toFixed(1)}%"></span></div><span class="n">${Number(e.pct || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</span></div>`).join('')}</div>
         ${(det.protecoes || []).length ? `<p class="dim">🛡 Proteções indicadas: ${esc(det.protecoes.join(', '))}</p>` : ''}</div>` : ''}
-      ${(det.itens || []).length ? `<div class="card"><details><summary>Itens dropados (${det.itens.length})</summary><div class="itens" style="margin-top:10px">${det.itens.map((i) => `<div><b>${inteiro(i.qtd)}x</b> ${esc(i.nome)}</div>`).join('')}</div></details></div>` : ''}
-      <footer>Feito com o <a href="https://tibia-tudo.web.app/" target="_blank" rel="noopener">Tibia Tudo</a></footer>`;
+      ${(det.itens || []).length ? `<div class="card"><details ${pdf ? 'open' : ''}><summary>Itens dropados (${det.itens.length})</summary><div class="itens" style="margin-top:10px">${det.itens.map((i) => `<div><b>${inteiro(i.qtd)}x</b> ${esc(i.nome)}</div>`).join('')}</div></details></div>` : ''}`;
+  }
+  const rodape = '<footer>Feito com o <a href="https://tibia-tudo.web.app/" target="_blank" rel="noopener">Tibia Tudo</a></footer>';
+
+  function paginaHunt(k, empilhar = true) {
+    const item = listaHunts[k];
+    if (!item || !item.h.detalhe) return;
+    if (empilhar) { rolagem = scrollY; try { history.pushState({ hunt: k }, ''); } catch (e) { /* sem histórico: só o Voltar */ } }
+    raiz.innerHTML = htmlHunt(item, { voltar: true }) + rodape;
     document.getElementById('voltar').addEventListener('click', () => { try { if (history.state && history.state.hunt != null) { history.back(); return; } } catch (e) { /* segue */ } voltar(); });
     raiz.querySelectorAll('details').forEach((x) => x.addEventListener('toggle', avisarAltura));
     scrollTo(0, 0);

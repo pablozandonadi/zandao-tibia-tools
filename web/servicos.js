@@ -97,7 +97,7 @@
       <div class="segmentado sv-abas" role="tablist">${ABAS.map(([k, t]) => `<button role="tab" aria-selected="${aba === k}" data-aba="${k}" class="${aba === k ? 'on' : ''}">${t}</button>`).join('')}</div>
       <div class="sv-corpo">${({ painel, agenda, lista, clientes: listaClientes, compartilhar, perfil })[aba]()}</div>`;
     if (aba === 'painel') ligarGrafico();
-    if (aba === 'perfil') previaPreco();
+    if (aba === 'perfil') { previaPreco(); previaPix(); }
   }
 
   function comeco() {
@@ -285,8 +285,8 @@
           ${comp.periodo === 'datas' ? `<label><span class="campo-label">De</span><input type="date" data-comp="de" value="${esc(comp.de)}"></label><label><span class="campo-label">Até</span><input type="date" data-comp="ate" value="${esc(comp.ate)}"></label>` : ''}
         </div>
         <div class="opcoes"><label class="check"><input type="checkbox" data-comp="hunts" ${comp.hunts ? 'checked' : ''}> Mostrar as hunts</label>
-          <label class="check"><input type="checkbox" data-comp="pix" ${comp.pix ? 'checked' : ''} ${D.perfil.pix ? '' : 'disabled'}> Mostrar meu Pix${D.perfil.pix ? '' : ' <span class="dica">(cadastre em Preço e Pix)</span>'}</label></div>
-        <div class="acoes"><button class="btn btn-primary" data-acao="gerar">Gerar código</button><button class="btn" data-acao="html">⬇ Salvar HTML para o cliente</button></div>
+          ${D.perfil.pix ? '<span class="dica">O QR code do seu Pix vai sempre junto.</span>' : '<span class="dica">Cadastre seu Pix em Preço e Pix para o QR code ir junto.</span>'}</div>
+        <div class="acoes"><button class="btn btn-primary" data-acao="gerar">Gerar código</button><button class="btn" data-acao="html">⬇ Salvar HTML para o cliente</button><button class="btn" data-acao="pdf">⬇ Salvar PDF</button></div>
         ${comp.erro ? `<p class="sv-erro">${esc(comp.erro)}</p>` : ''}
         ${comp.codigo ? `<div class="sv-codigo"><textarea readonly rows="3">${esc(comp.codigo)}</textarea>
           <div class="acoes"><button class="btn btn-sm btn-primary" data-acao="copiar-codigo">Copiar código</button><button class="btn btn-sm" data-acao="ver-codigo">👁 Ver como o cliente vê</button>
@@ -306,11 +306,28 @@
         <div class="sv-form">${campo('horas_bloco', 'Horas por bloco', 'inputmode="decimal"')}${campo('tc_bloco', 'TC por bloco', 'inputmode="numeric"')}${campo('reais_bloco', 'R$ por bloco', 'inputmode="decimal"')}</div>
         <p class="dica" id="sv-preco-previa"></p></div>
       <div class="card calmo"><h2 class="sub">Seu Pix (aparece para o cliente)</h2>
-        <div class="sv-form">${campo('nome', 'Seu nome / nick (como o cliente vê)')}${campo('pix', 'Chave Pix', 'placeholder="CPF, e-mail, +55 celular ou aleatória"')}
+        <div class="sv-form">${campo('nome', 'Seu nome / nick (como o cliente vê)')}${campo('pix', 'Chave Pix', 'placeholder="celular com DDD, CPF, e-mail ou aleatória"')}
+          <label><span class="campo-label">Tipo da chave</span><select data-perfil="pix_tipo">${[['', 'Descobrir sozinho'], ['celular', 'Celular'], ['cpf', 'CPF'], ['cnpj', 'CNPJ'], ['email', 'E-mail'], ['aleatoria', 'Aleatória']]
+            .map(([v, t]) => `<option value="${v}" ${(p.pix_tipo || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
           ${campo('pix_nome', 'Nome de quem recebe (até 25)', 'maxlength="25"')}${campo('pix_cidade', 'Cidade (até 15)', 'maxlength="15"')}</div>
-        <p class="dica">Com o nome e a cidade, o HTML do cliente gera o <b>Pix copia e cola</b> já com o valor que falta pagar. Celular vai com +55 e DDD (ex.: +5565999998888).</p></div>
+        <p class="dica">O HTML e o PDF do cliente levam o <b>QR code</b> e o <b>Pix copia e cola</b> já com o valor que falta pagar. Celular pode ser digitado com DDD (ex.: 65 99999-8888): o app põe o +55.</p>
+        <div class="sv-pix-previa" id="sv-pix-previa"></div></div>
       <div class="acoes"><button class="btn btn-primary" data-acao="salvar-perfil">Salvar</button><button class="btn" data-acao="csv">⬇ Planilha (.csv)</button>
         <span class="dica">O backup de tudo (com os serviços) fica em Configurações › Backup.</span></div>`;
+  }
+  let pixPreviaN = 0;
+  async function previaPix() {   // QR do Pix sem valor: dá para apontar o app do banco e conferir nome e chave
+    const el = root.querySelector('#sv-pix-previa'); if (!el) return;
+    const v = (k) => (root.querySelector(`[data-perfil="${k}"]`) || {}).value || '';
+    const n = ++pixPreviaN;
+    if (!v('pix').trim()) { el.innerHTML = ''; return; }
+    const r = await api().servicos_pix_chave(v('pix'), v('pix_tipo'));
+    if (n !== pixPreviaN || !r) return;
+    const nomes = { celular: 'celular', cpf: 'CPF', cnpj: 'CNPJ', email: 'e-mail', aleatoria: 'chave aleatória' };
+    let qr = '';
+    try { qr = qrSvg(pixCopiaECola({ chave: r.chave, nome: v('pix_nome') || v('nome'), cidade: v('pix_cidade') }), 'QR code do seu Pix'); } catch (e) { qr = ''; }
+    el.innerHTML = `${qr ? `<div class="sv-qr">${qr}</div>` : ''}<div><b>Teste antes de mandar:</b> aponte o app do seu banco para este QR (não precisa pagar) e confira se aparece o seu nome.
+      <div class="dica">Chave que vai no QR: <code>${esc(r.chave)}</code> · ${esc(nomes[r.tipo] || r.tipo)}${v('pix_tipo') ? '' : ' (descoberto pelo formato: se estiver errado, escolha o tipo)'}</div></div>`;
   }
   function previaPreco() {
     const el = root.querySelector('#sv-preco-previa'); if (!el) return;
@@ -469,7 +486,6 @@
       <div class="sv-form">
         <label><span class="campo-label">Nome do cliente</span><input type="text" data-cl="nome" value="${esc(c.nome)}" required maxlength="40"></label>
         <label><span class="campo-label">Contato (Discord, WhatsApp…)</span><input type="text" data-cl="contato" value="${esc(c.contato)}" maxlength="80"></label>
-        <label><span class="campo-label">Pix do cliente (opcional)</span><input type="text" data-cl="pix" value="${esc(c.pix)}" maxlength="77"></label>
         <label><span class="campo-label">Preço próprio: TC por bloco</span><input type="text" inputmode="numeric" data-cl="tc_bloco" value="${c.tc_bloco || ''}" placeholder="${D.perfil.tc_bloco} (padrão)"></label>
         <label><span class="campo-label">Preço próprio: R$ por bloco</span><input type="text" inputmode="decimal" data-cl="reais_bloco" value="${c.reais_bloco ? String(c.reais_bloco).replace('.', ',') : ''}" placeholder="${String(D.perfil.reais_bloco).replace('.', ',')} (padrão)"></label>
       </div>
@@ -489,7 +505,7 @@
   }
   function lerCliente() {
     const c = edCliente, val = (sel) => (dlg.querySelector(sel) || {}).value || '';
-    c.nome = val('[data-cl="nome"]').trim(); c.contato = val('[data-cl="contato"]').trim(); c.pix = val('[data-cl="pix"]').trim(); c.obs = val('[data-cl="obs"]');
+    c.nome = val('[data-cl="nome"]').trim(); c.contato = val('[data-cl="contato"]').trim(); c.obs = val('[data-cl="obs"]');
     c.tc_bloco = Number(val('[data-cl="tc_bloco"]').replace(/\D/g, '')) || 0;
     c.reais_bloco = Number(val('[data-cl="reais_bloco"]').replace(',', '.')) || 0;
     dlg.querySelectorAll('.sv-char-ed').forEach((linha) => {
@@ -520,7 +536,7 @@
   async function gerarCodigo() {
     comp.erro = ''; comp.codigo = '';
     const [de, ate] = periodoDe();
-    const r = await api().servicos_codigo(comp.cliente, de || '', ate || '', comp.hunts, comp.pix);
+    const r = await api().servicos_codigo(comp.cliente, de || '', ate || '', comp.hunts, true);
     if (r && r.ok) comp.codigo = r.codigo; else comp.erro = (r && r.erro) || 'Não consegui gerar o código.';
     render();
   }
@@ -559,10 +575,14 @@
     else if (a === 'compartilhar') { comp.cliente = b.dataset.cliente; comp.codigo = ''; aba = 'compartilhar'; render(); }
     else if (a === 'ir-abrir') { aba = 'compartilhar'; render(); const c = root.querySelector('#sv-abrir textarea'); if (c) { c.scrollIntoView({ block: 'center' }); c.focus(); } }
     else if (a === 'gerar') gerarCodigo();
-    else if (a === 'html') {
+    else if (a === 'html' || a === 'pdf') {
       const [de, ate] = periodoDe();
-      const r = await api().servicos_exportar_html(comp.cliente, de || '', ate || '', comp.hunts, comp.pix);
-      if (r && r.ok) aviso('HTML salvo: mande o arquivo para o cliente.'); else if (r && !r.cancelado) { comp.erro = r.erro || 'Não consegui salvar.'; render(); }
+      if (a === 'pdf') { b.disabled = true; b.textContent = 'Gerando PDF…'; }
+      const f = a === 'pdf' ? api().servicos_exportar_pdf : api().servicos_exportar_html;
+      const r = await f(comp.cliente, de || '', ate || '', comp.hunts, true);
+      if (a === 'pdf') { b.disabled = false; b.textContent = '⬇ Salvar PDF'; }
+      if (r && r.ok) aviso(a === 'pdf' ? 'PDF salvo: mande o arquivo para o cliente.' : 'HTML salvo: mande o arquivo para o cliente.');
+      else if (r && !r.cancelado) { comp.erro = r.erro || 'Não consegui salvar.'; render(); }
     }
     else if (a === 'copiar-codigo') { const ok = await api().copiar(comp.codigo); aviso(ok ? 'Código copiado!' : 'Não consegui copiar.', !ok); }
     else if (a === 'ver-codigo') verCodigo(comp.codigo);
@@ -583,7 +603,12 @@
       if (c !== 'de' && c !== 'ate') render();
     }
   });
-  root.addEventListener('input', (e) => { if (e.target.dataset.perfil) previaPreco(); });
+  let pixTempo = 0;
+  root.addEventListener('input', (e) => {
+    if (!e.target.dataset.perfil) return;
+    previaPreco();
+    clearTimeout(pixTempo); pixTempo = setTimeout(previaPix, 250);
+  });
 
   // o HTML do cliente avisa a altura dele para o iframe crescer junto
   window.addEventListener('message', (e) => {

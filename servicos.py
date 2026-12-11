@@ -32,7 +32,9 @@ MODELO_CLIENTE = os.path.join(resource_dir(), "web", "servico_cliente.html")
 FORMATO = "tibia-tudo-servicos"
 PREFIXO_CODIGO = "TTS1."
 STATUS = ("agendado", "feito", "cancelado")
-PERFIL_PADRAO = {"nome": "", "pix": "", "pix_nome": "", "pix_cidade": "", "tc_bloco": 250, "horas_bloco": 3, "reais_bloco": 50}
+PERFIL_PADRAO = {"nome": "", "pix": "", "pix_tipo": "", "pix_nome": "", "pix_cidade": "", "tc_bloco": 250, "horas_bloco": 3, "reais_bloco": 50}
+TIPOS_PIX = ("", "celular", "cpf", "cnpj", "email", "aleatoria")   # "" = descobrir pelo formato
+SCRIPT_PIX_QR = os.path.join(resource_dir(), "web", "pix_qr.js")
 _DATA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _HORA = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 _trava = threading.Lock()
@@ -97,6 +99,7 @@ def _perfil(p):
     return {
         "nome": _texto(p.get("nome"), 40),
         "pix": _texto(p.get("pix"), 77),            # chave Pix tem no máximo 77 caracteres
+        "pix_tipo": p.get("pix_tipo") if p.get("pix_tipo") in TIPOS_PIX else "",
         "pix_nome": _texto(p.get("pix_nome"), 25),  # o Pix copia e cola aceita até 25 no nome
         "pix_cidade": _texto(p.get("pix_cidade"), 15),
         "tc_bloco": _inteiro(p.get("tc_bloco"), 0, 100000) or PERFIL_PADRAO["tc_bloco"],
@@ -214,6 +217,53 @@ def hunt_do_historico(h):
             "data": _texto(data, 16), "minutos": _inteiro(r.get("minutos"), 0, 24 * 60), "xp": _inteiro(r.get("xp"), 0, 10 ** 12),
             "balance": _inteiro(r.get("balance", r.get("lucro")), -10 ** 12, 10 ** 12),
             "personagem": _texto(h.get("personagem"), 30)}
+
+
+# ---------------------------------------------------------------------------
+# chave Pix: o QR code precisa dela no formato do Banco Central (celular = +55DDDNÚMERO)
+# ---------------------------------------------------------------------------
+_UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+
+def _cpf_valido(d):
+    if len(d) != 11 or len(set(d)) == 1:
+        return False
+    for n in (9, 10):
+        soma = sum(int(d[i]) * (n + 1 - i) for i in range(n))
+        if (soma * 10) % 11 % 10 != int(d[n]):
+            return False
+    return True
+
+
+def chave_pix(chave, tipo=""):
+    """(chave como vai no QR code, tipo). Celular vira +55DDDNÚMERO; CPF/CNPJ só números; e-mail minúsculo.
+    tipo "" descobre pelo formato: 11 números que formam um CPF válido são CPF, senão celular."""
+    chave = (chave or "").strip()
+    digitos = re.sub(r"\D", "", chave)
+    if not tipo:
+        if "@" in chave:
+            tipo = "email"
+        elif _UUID.match(chave):
+            tipo = "aleatoria"
+        elif chave.startswith("+") or len(digitos) in (10, 12, 13):
+            tipo = "celular"
+        elif len(digitos) == 14:
+            tipo = "cnpj"
+        elif len(digitos) == 11:
+            tipo = "cpf" if _cpf_valido(digitos) else "celular"
+        else:
+            tipo = "aleatoria" if chave else ""
+    if tipo == "celular":
+        if digitos.startswith("55") and len(digitos) in (12, 13):
+            return "+" + digitos, tipo
+        return ("+55" + digitos if len(digitos) in (10, 11) else "+" + digitos), tipo
+    if tipo in ("cpf", "cnpj"):
+        return digitos, tipo
+    if tipo == "email":
+        return chave.lower(), tipo
+    if tipo == "aleatoria" and _UUID.match(chave):
+        return chave.lower(), tipo
+    return chave, tipo
 
 
 # ---------------------------------------------------------------------------
@@ -353,7 +403,7 @@ def dados_cliente(dados, cliente_id, de="", ate="", hunts=True, pix=True):
     perfil = dados["perfil"]
     serviceiro = {"nome": perfil["nome"]}
     if pix and perfil["pix"]:
-        serviceiro.update(pix=perfil["pix"], pix_nome=perfil["pix_nome"], pix_cidade=perfil["pix_cidade"])
+        serviceiro.update(pix=chave_pix(perfil["pix"], perfil["pix_tipo"])[0], pix_nome=perfil["pix_nome"], pix_cidade=perfil["pix_cidade"])
     usados = []
     for s in lista:
         if s["char"] and s["char"] not in usados:
@@ -371,6 +421,17 @@ def dados_cliente(dados, cliente_id, de="", ate="", hunts=True, pix=True):
     }
 
 
+def dados_hunt(registro):
+    """O que vai no HTML/PDF de uma hunt do Histórico: o mesmo painel que o cliente vê num service."""
+    h = hunt_do_historico(registro or {})
+    detalhe = detalhe_hunt(registro or {})
+    if not detalhe:
+        raise ValueError("Essa hunt não tem dados para exportar.")
+    return {"v": 1, "tipo": "hunt", "gerado": datetime.now().isoformat(timespec="minutes"),
+            "hunt": {"nome": h["nome"], "data": h["data"], "minutos": h["minutos"], "xp": h["xp"], "balance": h["balance"],
+                     "detalhe": detalhe}}
+
+
 def codigo(payload):
     bruto = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     return PREFIXO_CODIGO + base64.urlsafe_b64encode(zlib.compress(bruto, 9)).decode("ascii").rstrip("=")
@@ -386,12 +447,15 @@ def ler_codigo(texto):
         dados = json.loads(bruto.decode("utf-8"))
     except (ValueError, zlib.error) as e:
         raise ValueError("Código incompleto ou corrompido: copie de novo.") from e
-    if not isinstance(dados, dict) or not isinstance(dados.get("servicos"), list):
+    if not isinstance(dados, dict):
+        raise ValueError("Código incompleto ou corrompido: copie de novo.")
+    ok = isinstance(dados.get("hunt"), dict) if dados.get("tipo") == "hunt" else isinstance(dados.get("servicos"), list)
+    if not ok:   # hunt sozinha (Exportar do Hunt Analyser) ou um service
         raise ValueError("Código incompleto ou corrompido: copie de novo.")
     return dados
 
 
-def html_cliente(codigo_txt, modelo=None):
+def html_cliente(codigo_txt, modelo=None, pdf=False):
     """O HTML do cliente com o código embutido: ele só dá dois cliques no arquivo.
     Leva também os dados já abertos (SERVICO_DADOS): o celular não precisa descompactar o código
     (iPhone com iOS antigo e o visualizador do WhatsApp não têm o DecompressionStream)."""
@@ -400,9 +464,17 @@ def html_cliente(codigo_txt, modelo=None):
     dados = json.dumps(ler_codigo(codigo_txt), ensure_ascii=True, separators=(",", ":"))
     dados = dados.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")   # nada fecha o <script>
     tag = ("<script>window.SERVICO_DADOS = " + dados + ";\n"
-           "window.SERVICO_CODIGO = " + json.dumps(codigo_txt) + ";</script>\n")
+           "window.SERVICO_CODIGO = " + json.dumps(codigo_txt) + ";\n"
+           + ("window.SERVICO_PDF = true;\n" if pdf else "") + "</script>\n")
     if "</head>" not in html:
         raise ValueError("Modelo do HTML do cliente sem </head>.")
+    externo = '<script src="pix_qr.js"></script>'
+    if externo in html:   # o arquivo vai sozinho para o cliente: o Pix/QR entra dentro dele
+        with open(SCRIPT_PIX_QR, "r", encoding="utf-8") as f:
+            js = f.read()
+        if "</script" in js.lower():
+            raise ValueError("pix_qr.js não pode ter </script>.")
+        html = html.replace(externo, "<script>\n" + js + "</script>", 1)
     return html.replace("</head>", tag + "</head>", 1)
 
 

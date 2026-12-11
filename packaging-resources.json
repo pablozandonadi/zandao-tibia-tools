@@ -1625,6 +1625,7 @@
     "web/servicos.css",
     "web/servicos.js",
     "web/servico_cliente.html",
+    "web/pix_qr.js",
     "web/radio.css",
     "web/radio.js",
     "web/roda.js",

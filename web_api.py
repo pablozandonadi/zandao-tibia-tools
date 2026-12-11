@@ -53,6 +53,7 @@ import preys_charms
 import roda
 import roda as roda_mod
 import servicos
+import exportar_pdf
 import sets
 import stats_set
 import tibia_info
@@ -1178,6 +1179,50 @@ class API:
             return {"ok": False, "erro": str(e)}
         nome = f"service-{servicos.nome_arquivo(payload['cliente'])}-{date.today():%Y-%m-%d}.html"
         return self._salvar_texto(nome, ("Página (*.html)",), html)
+
+    def _salvar_pdf(self, nome, html):
+        """Pergunta onde salvar e gera o PDF da página (Edge sem janela)."""
+        tipo = getattr(getattr(webview, "FileDialog", None), "SAVE", None) or webview.SAVE_DIALOG
+        r = self._window.create_file_dialog(tipo, save_filename=nome, file_types=("PDF (*.pdf)",))
+        if not r:
+            return {"ok": False, "cancelado": True}
+        caminho = r if isinstance(r, str) else r[0]
+        try:
+            exportar_pdf.html_para_pdf(html, caminho)
+        except (RuntimeError, OSError) as e:
+            return {"ok": False, "erro": str(e)}
+        return {"ok": True, "caminho": caminho}
+
+    def servicos_exportar_pdf(self, cliente_id, de="", ate="", hunts=True, pix=True):
+        """O mesmo dashboard do cliente em PDF (com os detalhes de cada hunt em páginas seguintes)."""
+        try:
+            dados = servicos.completar_detalhes(servicos.carregar(), historico.obter)
+            payload = servicos.dados_cliente(dados, cliente_id, de, ate, bool(hunts), bool(pix))
+            html = servicos.html_cliente(servicos.codigo(payload), pdf=True)
+        except (ValueError, OSError) as e:
+            return {"ok": False, "erro": str(e)}
+        return self._salvar_pdf(f"service-{servicos.nome_arquivo(payload['cliente'])}-{date.today():%Y-%m-%d}.pdf", html)
+
+    def servicos_pix_chave(self, chave, tipo=""):
+        """Como a chave vai no QR code (celular vira +55...) e o tipo que o app entendeu."""
+        valor, t = servicos.chave_pix(chave, tipo if tipo in servicos.TIPOS_PIX else "")
+        return {"chave": valor, "tipo": t}
+
+    def hunt_exportar_pagina(self, id_, formato="html"):
+        """Botão Exportar da hunt (Hunt Analyser / Histórico): o painel da hunt em HTML ou PDF."""
+        h = historico.obter(id_) if id_ else None
+        if not h:
+            return {"ok": False, "erro": "Salve a hunt no Histórico antes de exportar."}
+        try:
+            payload = servicos.dados_hunt(h)
+            pdf = formato == "pdf"
+            html = servicos.html_cliente(servicos.codigo(payload), pdf=pdf)
+        except (ValueError, OSError) as e:
+            return {"ok": False, "erro": str(e)}
+        base = f"hunt-{servicos.nome_arquivo(h.get('nome') or 'hunt')}"
+        if pdf:
+            return self._salvar_pdf(base + ".pdf", html)
+        return self._salvar_texto(base + ".html", ("Página (*.html)",), html)
 
     def servicos_exportar_csv(self):
         try:

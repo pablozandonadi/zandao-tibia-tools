@@ -550,6 +550,9 @@
   .hist-mons { display: flex; gap: 4px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
   .hist-mons img { width: 28px; height: 28px; object-fit: contain; }
   .hist-acoes { display: flex; flex-direction: column; gap: 8px; }
+  .hist-exp { display: flex; gap: 6px; }
+  .hist-exp .btn { flex: 1; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+  .h-exportar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: flex-start; }
   .hist-card.sel { box-shadow: 4px 4px 0 var(--accent-2); border-color: var(--accent-2); }
   .tag-pt { background: var(--surface-2); color: var(--ink); }
   .comp-barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-top: 14px;
@@ -2543,7 +2546,9 @@ function renderHunt() {
   let h = `<div class="card" style="margin-top:18px">
     <div class="h-titulo"><div><h2 class="sub" style="font-size:1.3rem" id="h-titulo-nome">${esc(H.entrada.nome || 'Hunt')}</h2>
       <div class="dica">${esc(a.data || '')}${H.entrada.personagem ? ' · por ' + esc(H.entrada.personagem) : ''}${r.loot_type ? ' · Loot Type: ' + esc(r.loot_type) : ''} · <span id="h-status-salvo"></span></div></div>
-      <button class="btn btn-sm btn-primary" id="h-copiar-resumo">📋 Copiar resumo</button></div>
+      <div class="h-exportar"><button class="btn btn-sm btn-primary" id="h-copiar-resumo">📋 Copiar resumo</button>
+        <button class="btn btn-sm" data-hunt-exp="html" title="Página com o painel da hunt (abre em qualquer celular ou PC)">⬇ HTML</button>
+        <button class="btn btn-sm" data-hunt-exp="pdf" title="O mesmo painel em PDF">⬇ PDF</button></div></div>
     <h2 class="sub">Resumo da hunt</h2>
     <div class="stats">
       ${stat('Duração', esc(r.duracao))}
@@ -2713,12 +2718,29 @@ function abrirEmbuimento(id) {
   toast(`${nomeImb(id)} adicionado aos embuimentos`);
 }
 
+// Exportar uma hunt do Histórico: a mesma página de detalhes que o cliente do Serviceiro vê, em HTML ou PDF.
+async function exportarHunt(id, formato, botao) {
+  const texto = botao ? botao.textContent : '';
+  if (botao) { botao.disabled = true; if (formato === 'pdf') botao.textContent = 'Gerando…'; }
+  try {
+    const r = await api.hunt_exportar_pagina(id, formato);
+    if (r && r.ok) toast(formato === 'pdf' ? 'PDF da hunt salvo.' : 'HTML da hunt salvo.');
+    else if (r && !r.cancelado) toast(r.erro || 'Não consegui exportar.', true);
+  } finally {
+    if (botao) { botao.disabled = false; botao.textContent = texto; }
+  }
+}
+
 function ligarHunt() {
   const res = $('h-res');
   const bc = $('h-copiar-resumo');
   if (bc) bc.addEventListener('click', async () => {
     (await api.copiar(H.texto)) ? toast('Resumo copiado! Cole no Discord/WhatsApp.') : toast('Não consegui copiar.', true);
   });
+  res.querySelectorAll('[data-hunt-exp]').forEach((b) => b.addEventListener('click', () => {
+    if (!H.id || temAlteracao()) { toast('Salve a hunt (💾 Salvar) antes de exportar: o arquivo sai do Histórico.', true); return; }
+    exportarHunt(H.id, b.dataset.huntExp, b);
+  }));
   res.querySelectorAll('[data-excluir]').forEach((el) => el.addEventListener('click', () => {
     const nome = el.dataset.excluir;
     const ex = new Set(H.entrada.excluidos || []);
@@ -2806,9 +2828,12 @@ async function carregarHistorico() {
       <div class="hist-mons">${h.monstros.map((m) => m.imagem ? `<img src="${esc(m.imagem)}" alt="" title="${esc(m.kills + 'x ' + m.nome)}">` : `<span class="chip chip-neutro">${esc(m.kills + 'x ' + m.nome)}</span>`).join('')}
         ${h.protecoes.length ? `<span class="dica" style="margin-left:8px">🛡️ ${esc(h.protecoes.join(', '))}</span>` : ''}</div>
     </div><div class="hist-acoes"><label class="check" style="font-size:.8rem"><input type="checkbox" data-comp="${h.id}" ${compSel.includes(h.id) ? 'checked' : ''}> Selecionar</label>
-      <button class="btn btn-sm btn-primary" data-abrir="${h.id}">Abrir</button><button class="btn btn-sm btn-danger" data-apagar="${h.id}">Apagar</button></div></div>`;
+      <button class="btn btn-sm btn-primary" data-abrir="${h.id}">Abrir</button>
+      <div class="hist-exp"><button class="btn btn-sm" data-exp="${h.id}" data-fmt="html" title="Exportar a hunt em HTML">⬇ HTML</button><button class="btn btn-sm" data-exp="${h.id}" data-fmt="pdf" title="Exportar a hunt em PDF">⬇ PDF</button></div>
+      <button class="btn btn-sm btn-danger" data-apagar="${h.id}">Apagar</button></div></div>`;
   }).join('');
   $('hi-lista').querySelectorAll('[data-abrir]').forEach((b) => b.addEventListener('click', () => abrirHunt(b.dataset.abrir)));
+  $('hi-lista').querySelectorAll('[data-exp]').forEach((b) => b.addEventListener('click', () => exportarHunt(b.dataset.exp, b.dataset.fmt, b)));
   $('hi-lista').querySelectorAll('[data-apagar]').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('Apagar essa hunt do histórico? Não dá para desfazer (a não ser que você tenha exportado antes).')) return;
     await api.hunt_apagar(b.dataset.apagar);
@@ -3839,6 +3864,7 @@ else window.addEventListener('pywebviewready', iniciar);
 <script src="mensagem_automatica.js"></script>
 <script src="world_board.js"></script>
 <script src="network.js"></script>
+<script src="pix_qr.js"></script>
 <script src="servicos.js"></script>
 <script src="zandaobot.js"></script>
 <script src="criaturas.js"></script>
