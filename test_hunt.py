@@ -933,6 +933,55 @@ class TestTibiaInfo(unittest.TestCase):
         self.assertEqual(t.level_da_xp(15_694_799), 99)
 
 
+FICHA_TIBIA_COM = (  # trecho real da página do personagem no tibia.com (12/2026)
+    '<table class="TableContent" width="100%"><tr bgcolor="#D4C0A1" ><td width="20%" class="LabelV175" >Name:</td>'
+    '<td>Lumbriga Loiro<div style="float: right" ></div></td></tr><tr><td class="LabelV175" >Former Names:</td><td>Outro Nome</td></tr>'
+    '<tr><td class="LabelV175" >Vocation:</td><td>Master Sorcerer</td></tr><tr><td class="LabelV175" >Level:</td><td>1059</td></tr>'
+    '<tr><td class="LabelV175" ><nobr>Achievement Points:</nobr></td><td>220</td></tr><tr><td class="LabelV175" >World:</td><td>Jambra</td></tr>'
+    '<tr><td class="LabelV175" >Former World:</td><td>Unebra</td></tr><tr><td class="LabelV175" >Guild&#160;Membership:</td><td>x</td></tr></table>'
+    '<div>Character Information</div>')
+
+
+class TestBuscaPersonagem(unittest.TestCase):
+    """O TibiaData já ficou fora do ar só na busca de personagem (502): aí o app lê o tibia.com direto."""
+
+    def setUp(self):
+        import tibia_info
+        self.ti = tibia_info
+        tibia_info._cache_chars.clear()
+
+    def test_le_a_ficha_do_tibia_com(self):
+        self.assertEqual(self.ti.ficha_tibia_com(FICHA_TIBIA_COM),
+                         {"nome": "Lumbriga Loiro", "level": 1059, "vocacao": "Master Sorcerer", "mundo": "Jambra"})
+        vendido = FICHA_TIBIA_COM.replace("Lumbriga Loiro<div", "Lumbriga Loiro, will be deleted at Dec 31 2026 (traded)<div")
+        self.assertEqual(self.ti.ficha_tibia_com(vendido)["nome"], "Lumbriga Loiro")
+        self.assertIsNone(self.ti.ficha_tibia_com("<td>Character <b>Fulano</b> does not exist.</td>"))
+        with self.assertRaises(ValueError):          # página estranha: não dá para dizer que não existe
+            self.ti.ficha_tibia_com("<html>manutenção</html>")
+
+    def test_tibiadata_fora_do_ar_usa_o_tibia_com(self):
+        from unittest.mock import patch
+        with patch.object(self.ti, "_get_json", side_effect=OSError("502")), \
+                patch.object(self.ti, "_get_texto", return_value=FICHA_TIBIA_COM) as pagina:
+            self.assertEqual(self.ti.personagem(" lumbriga loiro ")["nome"], "Lumbriga Loiro")
+        self.assertIn("name=lumbriga+loiro", pagina.call_args[0][0])
+
+    def test_sem_internet_nao_fica_no_cache(self):
+        from unittest.mock import patch
+        with patch.object(self.ti, "_get_json", side_effect=OSError()), patch.object(self.ti, "_get_texto", side_effect=OSError()):
+            self.assertIsNone(self.ti.personagem("Zandao"))
+        with patch.object(self.ti, "_get_json", return_value={"character": {"character": {"name": "Zandao", "level": 624, "vocation": "Master Sorcerer", "world": "Rasteibra"}}}):
+            self.assertEqual(self.ti.personagem("Zandao")["level"], 624)   # voltou a internet: acha na hora
+
+    def test_nao_existe_fica_no_cache(self):
+        from unittest.mock import patch
+        with patch.object(self.ti, "_get_json", side_effect=OSError()), \
+                patch.object(self.ti, "_get_texto", return_value="Character <b>X</b> does not exist."):
+            self.assertIsNone(self.ti.personagem("X"))
+        with patch.object(self.ti, "_get_json", side_effect=AssertionError("não devia perguntar de novo")):
+            self.assertIsNone(self.ti.personagem("X"))
+
+
 class TestMeusPersonagens(unittest.TestCase):
     def test_adicionar_trocar_remover(self):
         import personagens as ps

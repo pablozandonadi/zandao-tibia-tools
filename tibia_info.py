@@ -9,8 +9,10 @@
 - XP total para chegar ao level L: (50/3) * (L³ - 6L² + 17L - 12).
 """
 
+import html
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -24,6 +26,7 @@ BASE_DIR = data_dir()
 
 CACHE_PATH = os.path.join(BASE_DIR, "cache_tibia.json")
 TIBIADATA = "https://api.tibiadata.com/v4"
+TIBIA_COM_PERSONAGEM = "https://www.tibia.com/community/?subtopic=characters&name="
 HEADERS = {"User-Agent": "ZandaoTibiaTools/1.0 (+desktop app)"}
 
 # dia da semana (segunda = 0) -> cidade do Rashid
@@ -156,17 +159,49 @@ def verificar_shared(levels):
 _cache_chars = {}
 
 
+def _get_texto(url, timeout=12, limite=2_000_000):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=timeout) as r:
+        return r.read(limite).decode("utf-8", "replace")
+
+
+def _campo_ficha(pagina, rotulo):
+    """Valor de uma linha da ficha do tibia.com ("Level:" -> "1059"), sem as tags; None se não tiver."""
+    m = re.search(r">\s*(?:<nobr>)?" + re.escape(rotulo) + r"(?:</nobr>)?\s*</td>\s*<td[^>]*>(.*?)</td>", pagina, re.S)
+    if not m:
+        return None
+    return html.unescape(re.sub(r"<[^>]+>", "", m.group(1))).replace("\xa0", " ").strip() or None
+
+
+def ficha_tibia_com(pagina):
+    """Lê nome/level/vocação/mundo da página do personagem no tibia.com. None = "does not exist".
+    Levanta ValueError se a página veio num formato que não dá para ler (aí não dá para afirmar que não existe)."""
+    if "does not exist" in pagina and "Character Information" not in pagina:
+        return None
+    nome = _campo_ficha(pagina, "Name:")
+    level = _campo_ficha(pagina, "Level:")
+    if not nome or not (level or "").isdigit():
+        raise ValueError("ficha do tibia.com num formato desconhecido")
+    nome = re.sub(r"\s*\(traded\)\s*$", "", nome.split(",")[0]).strip()   # "Fulano, will be deleted at ..." / "(traded)"
+    return {"nome": nome, "level": int(level), "vocacao": _campo_ficha(pagina, "Vocation:"), "mundo": _campo_ficha(pagina, "World:")}
+
+
 def personagem(nome):
-    """Level/vocação/mundo de agora (TibiaData), com cache de 10 minutos. None se não achar."""
-    chave = nome.strip().lower()
+    """Level/vocação/mundo de agora, com cache de 10 minutos. None se não achar.
+    Pergunta ao TibiaData; se ele falhar (já ficou fora do ar só na busca de personagem), lê o tibia.com direto.
+    Falha de internet não entra no cache: na próxima tentativa pergunta de novo."""
+    nome = nome.strip()
+    chave = nome.lower()
     hit = _cache_chars.get(chave)
     if hit and time.time() - hit[0] < 600:
         return hit[1]
     try:
-        c = _get_json(f"{TIBIADATA}/character/{urllib.parse.quote(nome.strip())}")["character"]["character"]
+        c = _get_json(f"{TIBIADATA}/character/{urllib.parse.quote(nome)}")["character"]["character"]
         info = {"nome": c["name"], "level": c["level"], "vocacao": c.get("vocation"), "mundo": c.get("world")}
     except Exception:
-        info = None
+        try:
+            info = ficha_tibia_com(_get_texto(TIBIA_COM_PERSONAGEM + urllib.parse.quote_plus(nome)))
+        except Exception:
+            return None
     _cache_chars[chave] = (time.time(), info)
     return info
 
