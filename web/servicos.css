@@ -130,5 +130,10 @@
 .sv-hist-item.sv-mesmo { border-color: var(--accent-2); }
 .sv-manual { margin-top: 10px; }
 .sv-chars-ed { display: flex; flex-direction: column; gap: 6px; }
+.sv-meus { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
+.sv-meus .dica { margin-right: 2px; }
+.sv-meu { cursor: pointer; background: var(--surface-2); color: var(--ink); font-family: var(--font-mono); font-size: .72rem; font-weight: 700; }
+.sv-meu:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.sv-meu:disabled { opacity: .55; cursor: default; }
 .sv-char-ed { display: grid; grid-template-columns: 1.6fr 1.2fr .6fr 1fr auto; gap: 6px; }
 @media (max-width: 640px) { .sv-char-ed { grid-template-columns: 1fr 1fr; } .sv-hist-item { grid-template-columns: 1fr 1fr; } }

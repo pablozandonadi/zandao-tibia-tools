@@ -32,6 +32,9 @@
   };
   const soma = (lista, k) => lista.reduce((t, x) => t + (Number(x[k]) || 0), 0);
   const VOCACOES = [['', '—'], ['EK', 'Knight (EK)'], ['RP', 'Paladin (RP)'], ['MS', 'Sorcerer (MS)'], ['ED', 'Druid (ED)'], ['EM', 'Monk (EM)']];
+  // "Master Sorcerer" (como vem do tibia.com, nas Configurações) -> "MS"
+  const vocCodigo = (v) => { v = String(v || '').toLowerCase();
+    return v.includes('knight') ? 'EK' : v.includes('paladin') ? 'RP' : v.includes('sorcerer') ? 'MS' : v.includes('druid') ? 'ED' : v.includes('monk') ? 'EM' : ''; };
   const ABAS = [['painel', 'Painel'], ['agenda', 'Agenda'], ['lista', 'Serviços'], ['clientes', 'Clientes'], ['compartilhar', 'Compartilhar'], ['perfil', 'Preço e Pix']];
 
   let D = null, erroCarga = '', aba = 'painel';
@@ -436,9 +439,24 @@
   }
 
   // ----- cliente -----
-  let edCliente = null, voltarParaServico = false;
+  let edCliente = null, voltarParaServico = false, meusChars = null;   // meusChars: os de Configurações › Meus personagens
+  async function carregarMeusChars() {
+    try { const r = await api().meus_personagens(); meusChars = ((r && r.lista) || []).filter((p) => p && p.nome); } catch (e) { meusChars = []; }
+    if (edCliente && dlg && dlg.open) { lerCliente(); desenharCliente(); }
+  }
+  const meuChar = (nome) => (meusChars || []).find((p) => p.nome.toLowerCase() === String(nome || '').trim().toLowerCase());
+  function meusCharsHtml(c) {
+    if (meusChars === null) return '<div class="sv-meus"><span class="dica">Buscando seus personagens salvos…</span></div>';
+    if (!meusChars.length) return '<div class="sv-meus"><span class="dica">Nenhum personagem salvo. Cadastre em Configurações › Meus personagens e ele aparece aqui.</span></div>';
+    const tem = new Set(c.chars.map((x) => (x.nome || '').toLowerCase()));
+    return `<div class="sv-meus"><span class="dica">Dos seus personagens salvos:</span>${meusChars.map((p, i) => {
+      const ja = tem.has(p.nome.toLowerCase());
+      return `<button type="button" class="chip sv-meu" data-acao="usar-meu-char" data-n="${i}" ${ja ? 'disabled title="Já está neste cliente"' : 'title="Pôr este char no cliente"'}>${ja ? '✓ ' : '＋ '}${esc(p.nome)}${vocCodigo(p.vocacao) ? ' · ' + vocCodigo(p.vocacao) : ''}${p.level ? ' ' + p.level : ''}</button>`;
+    }).join('')}</div>`;
+  }
   function editarCliente(id, depoisServico = false) {
     voltarParaServico = depoisServico;
+    if (meusChars === null) carregarMeusChars();
     edCliente = id ? JSON.parse(JSON.stringify(cliente(id)))
       : { id: '', nome: '', contato: '', pix: '', obs: '', tc_bloco: 0, reais_bloco: 0, chars: [{ id: novoId(), nome: '', vocacao: '', level: 0, mundo: '' }] };
     edCliente._apagar = false;
@@ -457,8 +475,10 @@
       </div>
       <label><span class="campo-label">Observações (só suas)</span><textarea data-cl="obs" rows="2" maxlength="500">${esc(c.obs)}</textarea></label>
       <div class="sv-dlg-topo"><h2 class="sub">Chars</h2><button type="button" class="btn btn-sm" data-acao="add-char">＋ Char</button></div>
+      ${meusCharsHtml(c)}
+      <datalist id="sv-meus-chars">${(meusChars || []).map((p) => `<option value="${esc(p.nome)}">`).join('')}</datalist>
       <div class="sv-chars-ed">${c.chars.map((x, i) => `<div class="sv-char-ed" data-ci="${i}">
-        <input type="text" data-ch="nome" value="${esc(x.nome)}" placeholder="Nome do char" maxlength="30" aria-label="Nome do char">
+        <input type="text" data-ch="nome" value="${esc(x.nome)}" placeholder="Nome do char" maxlength="30" aria-label="Nome do char" list="sv-meus-chars">
         <select data-ch="vocacao" aria-label="Vocação">${VOCACOES.map(([v, t]) => `<option value="${v}" ${x.vocacao === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
         <input type="text" inputmode="numeric" data-ch="level" value="${x.level || ''}" placeholder="Level" aria-label="Level">
         <input type="text" data-ch="mundo" value="${esc(x.mundo)}" placeholder="Mundo" maxlength="20" aria-label="Mundo">
@@ -616,6 +636,16 @@
       if (await salvar('Serviço excluído.')) fechar();
     }
     else if (a === 'add-char') { lerCliente(); edCliente.chars.push({ id: novoId(), nome: '', vocacao: '', level: 0, mundo: '' }); desenharCliente(); }
+    else if (a === 'usar-meu-char') {   // personagem salvo nas Configurações: entra com vocação, level e mundo
+      lerCliente();
+      const p = (meusChars || [])[+b.dataset.n];
+      if (!p) return;
+      if (edCliente.chars.some((x) => x.nome.toLowerCase() === p.nome.toLowerCase())) { desenharCliente(); return; }   // já está (digitado)
+      const dados = { nome: p.nome, vocacao: vocCodigo(p.vocacao), level: Number(p.level) || 0, mundo: p.mundo || '' };
+      const vazio = edCliente.chars.find((x) => !x.nome);
+      if (vazio) Object.assign(vazio, dados); else edCliente.chars.push({ id: novoId(), ...dados });
+      desenharCliente();
+    }
     else if (a === 'tirar-char') { lerCliente(); edCliente.chars.splice(+b.dataset.i, 1); desenharCliente(); }
     else if (a === 'apagar-cliente') {
       if (!edCliente._apagar) { lerCliente(); edCliente._apagar = true; desenharCliente(); return; }
@@ -647,7 +677,17 @@
     }
     else ed[k] = e.target.value;
   });
-  document.addEventListener('change', (e) => { if (dlg && dlg.contains(e.target) && ed && e.target.dataset.ed === 'pago') ed.pago = e.target.checked; });
+  document.addEventListener('change', (e) => {
+    if (dlg && dlg.contains(e.target) && ed && e.target.dataset.ed === 'pago') ed.pago = e.target.checked;
+    if (dlg && dlg.contains(e.target) && edCliente && e.target.dataset.ch === 'nome') {
+      const p = meuChar(e.target.value), linha = e.target.closest('.sv-char-ed');
+      if (!p || !linha) return;
+      e.target.value = p.nome;   // a grafia certa do tibia.com
+      linha.querySelector('[data-ch="vocacao"]').value = vocCodigo(p.vocacao);
+      if (p.level) linha.querySelector('[data-ch="level"]').value = p.level;
+      if (p.mundo) linha.querySelector('[data-ch="mundo"]').value = p.mundo;
+    }
+  });
 
   window.addEventListener('pywebviewready', () => { if (root.classList.contains('shown')) carregar(); });
 })();
