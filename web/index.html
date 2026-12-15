@@ -3550,6 +3550,13 @@ async function escolherIconeObs(t) {
   let lupa = null, escolhido = null, mirrors = [];
   const passo = (txt) => { $('obs-passo').textContent = txt; };
   const fechar = () => { fundo.style.display = 'none'; };
+  // Ponto clicado em pixels da imagem (largura x altura). Não usa offsetX: com o "Tamanho" do app diferente de 100%
+  // (CSS zoom) o ponteiro e o layout ficam em escalas diferentes. O retângulo na tela e o clique ficam na mesma escala.
+  const pontoNa = (alvo, e, largura, altura) => {
+    const r = alvo.getBoundingClientRect(), k = r.width / (alvo.offsetWidth || 1) || 1;
+    const bx = alvo.clientLeft * k, by = alvo.clientTop * k;   // borda
+    return [(e.clientX - r.left - bx) * largura / (r.width - 2 * bx), (e.clientY - r.top - by) * altura / (r.height - 2 * by)];
+  };
   const desenharLupa = () => {
     const cv = $('obs-lupa'), ctx = cv.getContext('2d'), img = $('obs-foto');
     ctx.imageSmoothingEnabled = false;
@@ -3575,7 +3582,7 @@ async function escolherIconeObs(t) {
   };
   $('obs-foto').onclick = (e) => {
     const img = e.currentTarget;
-    let x = e.offsetX * img.naturalWidth / img.clientWidth, y = e.offsetY * img.naturalHeight / img.clientHeight;
+    let [x, y] = pontoNa(img, e, img.naturalWidth, img.naturalHeight);
     // o Mirror é uma janela por cima do Tibia e não sai na imagem do OBS: leva a lupa para o ícone original dele
     const m = mirrors.find((k) => x >= k.x0 && x < k.x1 && y >= k.y0 && y < k.y1);
     if (m) { x = m.cx; y = m.cy; }
@@ -3598,7 +3605,8 @@ async function escolherIconeObs(t) {
   $('obs-lupa').onclick = (e) => {
     if (!lupa) return;
     const cv = e.currentTarget;
-    marcar(lupa.x + e.offsetX * cv.width / cv.clientWidth / ZOOM, lupa.y + e.offsetY * cv.height / cv.clientHeight / ZOOM);
+    const [x, y] = pontoNa(cv, e, cv.width / ZOOM, cv.height / ZOOM);
+    marcar(lupa.x + x, lupa.y + y);
   };
   fundo.querySelectorAll('[data-obs-mover]').forEach((b) => { b.onclick = () => {
     if (!escolhido) return;
