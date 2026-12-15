@@ -35,6 +35,7 @@ import time
 import uuid
 import wave
 
+import leitor_obs
 import overlay
 
 from app_paths import data_dir, install_dir, resource_dir
@@ -117,7 +118,28 @@ def normalizar(t):
         "piscar_apos_finalizar": bool(t.get("piscar_apos_finalizar", False)),
         "piscar": _piscar(t.get("piscar")),                       # alerta pisca nos últimos N segundos (0 = não)
         "personagem": str(t.get("personagem") or "").strip()[:40],   # só dispara quando este personagem está em uso ("" = antigo, sem vínculo: parado)
+        "gatilho": "obs" if t.get("gatilho") == "obs" else "tecla",   # "obs": quem conta é o número no ícone (leitor_obs)
+        "obs": _obs(t.get("obs")),
     }
+
+
+def _obs(v):
+    """Timer "Ler do OBS": onde está o ícone na imagem do OBS (caixa x0,y0,x1,y1), a foto dele pronto (PNG base64)
+    e o menor cooldown que conta como volta (o cooldown de grupo de outra magia, ~2 s, não conta)."""
+    v = v if isinstance(v, dict) else {}
+    try:
+        caixa = [int(n) for n in v.get("caixa") or []]
+    except (TypeError, ValueError):
+        caixa = []
+    if len(caixa) != 4 or min(caixa) < 0 or caixa[2] - caixa[0] != caixa[3] - caixa[1] or not 8 <= caixa[2] - caixa[0] <= 128:
+        caixa = []
+    icone = str(v.get("icone") or "")
+    try:
+        minimo = float(v.get("minimo", 3))
+    except (TypeError, ValueError):
+        minimo = 3.0
+    return {"caixa": caixa, "icone": icone if caixa and len(icone) <= 60000 else "",
+            "minimo": round(max(1.0, min(60.0, minimo)), 1)}
 
 
 def cor_alerta(t, fracao):
@@ -150,7 +172,9 @@ def texto_piscando(t):
     """Texto do alerta piscando no fim (com aviso 0, o texto automático seria "acabou!" antes da hora)."""
     if t["mensagem"]:
         return t["mensagem"]
-    return texto_alerta(t) if min(t["antes"], t["duracao"]) else f"{t['nome']} acabando!"
+    if min(t["antes"], t["duracao"]):
+        return texto_alerta(t)
+    return f"{t['nome']} quase pronta!" if t.get("gatilho") == "obs" else f"{t['nome']} acabando!"
 
 
 def _cor(c):
@@ -169,6 +193,8 @@ def texto_alerta(t, finalizado=False):
     if t["mensagem"]:
         return t["mensagem"]
     antes = 0 if finalizado else min(t["antes"], t["duracao"])
+    if t.get("gatilho") == "obs":   # cooldown de magia: o aviso é que ela ficou (ou vai ficar) pronta
+        return f"{t['nome']} pronta em {antes:g}s" if antes else f"{t['nome']} pronta!"
     return f"{t['nome']} acaba em {antes:g}s" if antes else f"{t['nome']} acabou!"
 
 
@@ -222,6 +248,65 @@ class EstadoTimer:
 
     def restante(self, agora):
         return max(0.0, self.fim - agora) if self.rodando else None
+
+
+class EstadoObs(EstadoTimer):
+    """Timer "Ler do OBS": o tempo vem do número escrito no ícone (leitor_obs), não de uma tecla com duração fixa.
+    Uma volta começa quando aparece um cooldown de pelo menos cfg["obs"]["minimo"] s e acaba quando o número chega
+    a zero ou o ícone volta a ficar pronto. Se a bin (ou outra coisa) cortar o cooldown, o número cai e a volta segue.
+    O Tibia escreve "38" (corta a fração) acima de 10 s e "5.7" abaixo: o fim estimado só muda quando sai da faixa
+    que o número mostra, para a barra não ficar pulando."""
+    FOLGA = 0.25   # a foto do OBS chega um pouco atrasada
+
+    def __init__(self, cfg):
+        super().__init__(dict(cfg))
+        self.cfg["modo"] = "ignora"
+        self.visto = ""      # última leitura: cd, pronta, escura, nao_confere, sem_obs
+        self._prontas = 0
+        self._queda = False  # viu uma queda grande do número e espera a próxima foto confirmar
+
+    def usar_cfg(self, cfg):
+        """Configuração nova (salvou na tela) sem perder a volta que está contando."""
+        duracao = self.cfg["duracao"]
+        self.cfg = dict(cfg)
+        self.cfg["modo"] = "ignora"
+        if self.rodando:
+            self.cfg["duracao"] = duracao
+
+    def apertou(self, agora):
+        pass   # quem começa é o jogo, não a tecla
+
+    def leitura(self, agora, situacao, texto=None):
+        """Uma leitura do ícone. Devolve True quando começou uma volta nova (para tirar o aviso anterior da tela)."""
+        self.visto = situacao
+        if situacao == "pronta":
+            self._prontas += 1
+            if self.rodando and self._prontas >= 2:   # duas fotos seguidas sem cooldown: acabou antes do previsto
+                self.fim = min(self.fim, agora)
+            return False
+        self._prontas = 0
+        if situacao != "cd":
+            return False
+        valor = float(texto)
+        passo = 0.1 if "." in str(texto) else 1.0     # o que o número mostra: [valor, valor + passo)
+        resta = self.restante(agora)
+        if resta is None or valor > resta + 1.5:      # cooldown novo (ou soltou de novo antes de eu ver acabar)
+            if valor < self.cfg["obs"]["minimo"]:
+                return False                            # cooldown de grupo de outra magia: não é volta
+            self.fim = agora + valor + passo / 2
+            self.cfg["duracao"] = max(0.1, valor + passo / 2)
+            self.tocou = self._queda = False
+            return True
+        queda = resta - (valor + passo)
+        if resta < valor - self.FOLGA:
+            self.fim = agora + valor
+        elif queda > self.FOLGA:                      # o número caiu mais rápido (ex.: beam cortando o cooldown)
+            if queda > 3 and not self._queda:          # queda grande só vale se a próxima foto confirmar
+                self._queda = True
+                return False
+            self.fim = agora + valor + passo
+        self._queda = False
+        return False
 
 
 # ---------------------------------------------------------------------------
@@ -448,6 +533,8 @@ class Motor:
         self._alerta_fixo = None      # id do timer cujo alerta está parado na tela esperando a tecla
         self._piscou = {}             # id -> fim da volta em que o alerta já começou a piscar
         self._pisca_dono = None       # id do timer cujo alerta está piscando agora
+        self._leitor = leitor_obs.Leitor(self._leitura_obs)   # timers "Ler do OBS"
+        self._fotos_prontas = {}      # PNG base64 -> Image (foto do ícone pronto, decodificada uma vez)
         garantir_sons_prontos()
         self._sincronizar()
         threading.Thread(target=self._rodar, daemon=True).start()
@@ -457,7 +544,13 @@ class Motor:
         novos = {}
         for t in ativos(self.cfg["timers"], self.personagem):
             antigo = self.estados.get(t["id"])
-            if antigo and antigo.cfg["duracao"] == t["duracao"] and antigo.cfg["modo"] == t["modo"]:
+            if t["gatilho"] == "obs":
+                if isinstance(antigo, EstadoObs):
+                    antigo.usar_cfg(t)
+                    novos[t["id"]] = antigo
+                else:
+                    novos[t["id"]] = EstadoObs(t)
+            elif antigo and not isinstance(antigo, EstadoObs) and antigo.cfg["duracao"] == t["duracao"] and antigo.cfg["modo"] == t["modo"]:
                 antigo.cfg = t
                 novos[t["id"]] = antigo
             else:
@@ -483,6 +576,37 @@ class Motor:
                 if self._pisca_dono == tid:
                     self._pisca_dono = None
         self.estados = novos
+        if getattr(self, "_leitor", None):   # (os testes montam o motor sem o __init__)
+            self._leitor.definir(self._icones_obs())
+
+    def _icones_obs(self):
+        """Ícones que o leitor do OBS deve olhar: os timers "Ler do OBS" ativos, com ícone marcado, e o motor ligado."""
+        icones = {}
+        if not self.cfg["ligado"]:
+            return icones
+        fotos = self.__dict__.setdefault("_fotos_prontas", {})
+        for tid, e in self.estados.items():
+            obs = e.cfg.get("obs") or {}
+            if isinstance(e, EstadoObs) and e.cfg["ativo"] and obs.get("caixa") and obs.get("icone"):
+                if obs["icone"] not in fotos:
+                    try:
+                        fotos[obs["icone"]] = leitor_obs.de_b64(obs["icone"])
+                    except Exception:
+                        continue
+                icones[tid] = (tuple(obs["caixa"]), fotos[obs["icone"]])
+        return icones
+
+    def _leitura_obs(self, tid, situacao, texto, quando):
+        """Chamada pelo leitor do OBS a cada foto (fora da thread do motor)."""
+        with self._trava:
+            e = self.estados.get(tid)
+            if not isinstance(e, EstadoObs) or not self.cfg["ligado"] or not e.cfg["ativo"]:
+                return
+            if e.leitura(quando, situacao, texto):   # volta nova: tira o aviso da anterior (igual a apertar a tecla)
+                self._aviso(tid).esconder()
+                if self._alerta_fixo == tid or self._pisca_dono == tid:
+                    self._alerta_fixo = self._pisca_dono = None
+                self._piscou.pop(tid, None)
 
     def definir_personagem(self, nome):
         """Troca o personagem em uso: os timers do anterior param e os do novo passam a valer."""
@@ -606,9 +730,12 @@ class Motor:
     def estado(self):
         agora = time.monotonic()
         with self._trava:
+            obs = any(isinstance(e, EstadoObs) for e in self.estados.values())
             return {"ligado": self.cfg["ligado"],
-                    "timers": {tid: {"restante": e.restante(agora), "duracao": e.cfg["duracao"]}
-                               for tid, e in self.estados.items()}}
+                    "timers": {tid: {"restante": e.restante(agora), "duracao": e.cfg["duracao"],
+                                     **({"obs": e.visto} if isinstance(e, EstadoObs) else {})}
+                               for tid, e in self.estados.items()},
+                    "obs": self._leitor.status if obs and getattr(self, "_leitor", None) else ""}
 
     def _rodar(self):
         while True:
@@ -623,7 +750,8 @@ class Motor:
         mudou = False
         with self._trava:
             ligado = self.cfg["ligado"]
-            ativos = [e for e in self.estados.values() if e.cfg["ativo"] and e.cfg["tecla"]["vk"]]
+            ativos = [e for e in self.estados.values()
+                      if e.cfg["ativo"] and e.cfg["tecla"]["vk"] and not isinstance(e, EstadoObs)]
             if ativos:
                 vks = {e.cfg["tecla"]["vk"] for e in ativos}
                 agora_apertadas = {vk for vk in vks if tecla_apertada(vk)}

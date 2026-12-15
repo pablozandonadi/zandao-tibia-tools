@@ -1,5 +1,7 @@
 """Funções que a página (web/index.html) chama via window.pywebview.api.*"""
 
+import base64
+import io
 import json
 import os
 import re
@@ -19,6 +21,7 @@ import admin_ia
 import versao
 import radio_brasilhits
 import audio_timers
+import leitor_obs
 import voz
 import chat
 import comandos_tibia
@@ -1902,6 +1905,37 @@ class API:
         else:
             audio_timers.salvar(cfg)
         return self.audio_carregar()
+
+    def audio_obs_foto(self):
+        """Foto atual do Tibia pelo OBS (Captura de jogo), para escolher o ícone de um timer "Ler do OBS"."""
+        try:
+            im, fonte = leitor_obs.foto_agora()
+        except leitor_obs.ErroObs as e:
+            return {"ok": False, "erro": str(e)}
+        except Exception:
+            return {"ok": False, "erro": "Não consegui pegar a imagem do OBS. Ele está aberto?"}
+        self._obs_foto = im
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=90)
+        return {"ok": True, "fonte": fonte, "largura": im.width, "altura": im.height,
+                "imagem": "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()}
+
+    def audio_obs_marcar(self, x, y, exato=False):
+        """O ícone em volta do ponto clicado na última foto do OBS: caixa, foto do ícone e o número, se estiver em cooldown.
+        exato=True: (x, y) já é o canto do ícone (ajuste fino com as setas), sem procurar a moldura."""
+        im = getattr(self, "_obs_foto", None)
+        if im is None:
+            return {"ok": False, "erro": "Pegue a imagem do OBS de novo."}
+        lado = leitor_obs.TAMANHO
+        if exato:
+            x, y = max(0, min(im.width - lado, int(x))), max(0, min(im.height - lado, int(y)))
+            caixa = (x, y, x + lado, y + lado)
+        else:
+            caixa = leitor_obs.encaixar(im, x, y)
+        if not caixa:
+            return {"ok": False, "erro": "Não achei as bordas de um ícone aí. Clique no meio de um ícone da barra de magias (tamanho normal)."}
+        icone = im.crop(caixa)
+        return {"ok": True, "caixa": list(caixa), "icone": leitor_obs.png_b64(icone), "numero": leitor_obs.ler_numero(icone)}
 
     def audio_gravar_tecla(self):
         """Espera a próxima tecla apertada (até 8 s)."""

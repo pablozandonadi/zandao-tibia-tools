@@ -1,0 +1,303 @@
+"""Timers "Ler do OBS": olha um ícone da barra de magias na Captura de jogo do OBS e lê o cooldown dele.
+
+Só conversa com o OBS (obs-websocket 5, pedido GetSourceScreenshot = a mesma imagem da prévia/live). Não lê a
+memória do Tibia, não injeta nada nele e não aperta tecla: o app só olha a imagem e avisa.
+
+Como lê um ícone (32x32 px, do jeito que aparece na imagem do OBS):
+- em cooldown o Tibia escurece o ícone e escreve o tempo que falta no meio (ex.: "39", "5.7"), em branco com
+  contorno preto. Cada caractere é comparado com o desenho dele (GLIFOS): pixel branco onde o desenho tem traço e
+  escuro logo em volta. Assim o número sai igual ao do jogo, já com o cooldown reduzido (ex.: pela bin);
+- sem número: igual à foto do ícone pronto (guardada ao marcar) = pronta; bem mais escuro = em cooldown sem número
+  legível; diferente = não confere (mouse em cima, barra mudou de lugar, outra tela).
+"""
+import base64
+import io
+import re
+import threading
+import time
+
+from PIL import Image, ImageChops, ImageStat
+
+import obs_live
+
+TAMANHO = 32            # lado do ícone da barra de magias, em pixels da imagem do OBS
+INTERVALO = 0.25        # leituras por segundo: 4
+CLARO, ESCURO = 150, 100
+NOTA_MINIMA = 0.9       # fração dos pixels de um caractere que precisa bater
+LIMIAR_PRONTA = 10      # diferença média (0-255) para a foto do ícone pronto, comparando em 8x8 (some o ruído do JPEG)
+LIMIAR_ESCURA = 0.85    # brilho em relação ao ícone pronto abaixo do qual é cooldown
+TOPO_TEXTO = 12         # linha de cima do traço do número, num ícone de 32 px
+CUSTO_MAXIMO = 45       # moldura em volta do ícone: acima disso não é um espaço da barra de magias
+
+# Desenho dos caracteres do número de cooldown (8 linhas, '#' = traço branco), tirados de quadros reais do OBS
+# (cada um apareceu igual de 19 a 138 vezes nas gravações de cooldown de um knight e de um sorcerer).
+GLIFOS = {
+    '0': ('.####.', '##..##', '##..##', '##..##', '##..##', '##..##', '##..##', '.####.'),
+    '1': ('.##.', '###.', '.##.', '.##.', '.##.', '.##.', '.##.', '####'),
+    '2': ('.####.', '##..##', '....##', '...##.', '..##..', '.##...', '##....', '######'),
+    '3': ('.####.', '##..##', '....##', '..###.', '....##', '....##', '##..##', '.####.'),
+    '4': ('....#.', '...##.', '..###.', '...##.', '#..##.', '######', '...##.', '...##.'),
+    '5': ('.#####', '.##...', '.##...', '.####.', '....##', '....##', '##..##', '.####.'),
+    '6': ('..###.', '.##...', '##....', '#####.', '##..##', '##..##', '##..##', '.####.'),
+    '7': ('######', '....##', '...##.', '...##.', '..##..', '..##..', '.##...', '.##...'),
+    '8': ('.####.', '##..##', '##..##', '.####.', '##..##', '##..##', '##..##', '.####.'),
+    '9': ('.####.', '##..##', '##..##', '##..##', '.#####', '....##', '...##.', '.###..'),
+    '.': ('..', '..', '..', '..', '..', '..', '##', '##'),
+}
+
+
+def _mascara(desenho):
+    """Desenho -> (traço por linha, anel escuro por linha, nº de pixels, largura), em bits; o anel (1 px em volta do
+    traço) faz o desenho começar 1 linha acima e 1 coluna à esquerda do traço."""
+    pontos = {(x + 1, y + 1) for y, linha in enumerate(desenho) for x, c in enumerate(linha) if c == '#'}
+    anel = {(x + dx, y + dy) for x, y in pontos for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))} - pontos
+    altura = len(desenho) + 2
+    traco = [sum(1 << x for x, y in pontos if y == linha) for linha in range(altura)]
+    volta = [sum(1 << x for x, y in anel if y == linha) for linha in range(altura)]
+    return traco, volta, len(pontos) + len(anel), max(len(linha) for linha in desenho) + 2
+
+
+_MASCARAS = {}
+
+
+def _mascaras():
+    if len(_MASCARAS) != len(GLIFOS):
+        _MASCARAS.clear()
+        _MASCARAS.update({c: _mascara(d) for c, d in GLIFOS.items()})
+    return _MASCARAS
+
+
+def ler_numero(icone):
+    """O número escrito no ícone, como texto ("38", "5.7"), ou None se não há número legível. icone: Image 32x32.
+    O texto (e não um float) diz também a precisão: acima de 10 s o Tibia mostra só os segundos inteiros."""
+    im = icone.convert('RGB')
+    if im.size != (TAMANHO, TAMANHO):
+        im = im.resize((TAMANHO, TAMANHO), Image.NEAREST)
+    px = im.load()
+    claro = [sum(1 << x for x in range(TAMANHO) if min(px[x, y]) > CLARO) for y in range(TAMANHO)]
+    escuro = [sum(1 << x for x in range(TAMANHO) if max(px[x, y]) < ESCURO) for y in range(TAMANHO)]
+
+    candidatos = []
+    for c, (traco, volta, total, largura) in _mascaras().items():
+        for y0 in range(TOPO_TEXTO - 2, TOPO_TEXTO + 1):      # o número fica numa altura fixa (±1 px)
+            linhas = range(len(traco))
+            if y0 + len(traco) > TAMANHO:
+                continue
+            for x0 in range(0, TAMANHO - largura + 1):
+                ok = sum(((claro[y0 + i] >> x0) & traco[i]).bit_count() + ((escuro[y0 + i] >> x0) & volta[i]).bit_count()
+                         for i in linhas)
+                if ok >= NOTA_MINIMA * total:
+                    candidatos.append((ok / total, total, x0, y0, c, largura))
+    # os melhores primeiro (em empate, o desenho maior: um "8" bom vale mais que um "3" dentro dele)
+    candidatos.sort(key=lambda k: (-k[0], -k[1]))
+    escolhidos = []
+    for nota, _, x0, y0, c, largura in candidatos:
+        if escolhidos and y0 != escolhidos[0][2]:
+            continue   # o número inteiro fica na mesma linha
+        if any(x0 + 1 < x + w - 1 and x + 1 < x0 + largura - 1 for _, x, _, w in escolhidos):
+            continue   # traços não se sobrepõem (o anel de um pode encostar no do outro)
+        escolhidos.append((c, x0, y0, largura))
+    escolhidos.sort(key=lambda k: k[1])
+    # o número é um bloco só (até 4 colunas vazias entre caracteres, caso de "11"): um pedaço solto do desenho do
+    # ícone fica de fora. E o Tibia escreve o número centralizado: bloco fora do centro é número tapado pela
+    # setinha do mouse (ex.: só o "3" de "39"), e vale como não lido.
+    grupos = []
+    for c, x0, _, largura in escolhidos:
+        esq, dir_ = x0 + 1, x0 + largura - 2          # colunas do traço
+        if not grupos or esq - grupos[-1][-1][2] > 5:
+            grupos.append([])
+        grupos[-1].append((c, esq, dir_))
+    for g in grupos:
+        while g and g[0][0] == '.':
+            g.pop(0)
+        while g and g[-1][0] == '.':
+            g.pop()
+    for g in sorted(grupos, key=len, reverse=True):
+        texto = ''.join(c for c, _, _ in g)
+        if re.fullmatch(r'\d{1,3}(\.\d)?', texto) and abs((g[0][1] + g[-1][2]) / 2 - (TAMANHO - 1) / 2) <= 2:
+            return texto
+    return None
+
+
+def _brilho(im):
+    return ImageStat.Stat(im.convert('L')).mean[0]
+
+
+def ler(icone, pronto):
+    """Situação do ícone agora: ('cd', "38") | ('pronta', None) | ('escura', None) | ('nao_confere', None).
+    pronto: foto do mesmo ícone sem cooldown (Image)."""
+    numero = ler_numero(icone)
+    if numero:
+        return 'cd', numero
+    icone, pronto = icone.convert('RGB'), pronto.convert('RGB')
+    if pronto.size != icone.size:
+        pronto = pronto.resize(icone.size)
+    pequeno = (8, 8)   # média de blocos 4x4: ruído de compressão some, um cursor em cima do ícone não
+    diferenca = ImageStat.Stat(ImageChops.difference(icone.resize(pequeno, Image.BOX), pronto.resize(pequeno, Image.BOX))
+                               .convert('L')).mean[0]
+    if diferenca <= LIMIAR_PRONTA:
+        return 'pronta', None
+    if _brilho(icone) < LIMIAR_ESCURA * max(1.0, _brilho(pronto)):
+        return 'escura', None
+    return 'nao_confere', None
+
+
+def encaixar(imagem, x, y, tamanho=TAMANHO):
+    """O quadrado do ícone em volta do ponto clicado: (x0, y0, x1, y1). As 4 linhas logo fora do ícone são a moldura
+    do espaço da barra, quase lisas, enquanto o desenho do ícone varia muito: fica o quadrado de moldura mais lisa."""
+    cinza = imagem.convert('L')
+    w, h = cinza.size
+    px = cinza.load()
+    x, y = int(x), int(y)
+    melhor = None
+    for x0 in range(max(1, x - tamanho + 1), min(w - tamanho - 1, x) + 1):
+        for y0 in range(max(1, y - tamanho + 1), min(h - tamanho - 1, y) + 1):
+            custo = 0.0
+            for linha in ([px[i, y0 - 1] for i in range(x0, x0 + tamanho)],
+                          [px[i, y0 + tamanho] for i in range(x0, x0 + tamanho)],
+                          [px[x0 - 1, j] for j in range(y0, y0 + tamanho)],
+                          [px[x0 + tamanho, j] for j in range(y0, y0 + tamanho)]):
+                media = sum(linha) / tamanho
+                custo += sum(abs(v - media) for v in linha) / tamanho
+            if melhor is None or custo < melhor[0]:
+                melhor = (custo, (x0, y0, x0 + tamanho, y0 + tamanho))
+    if not melhor or melhor[0] > CUSTO_MAXIMO:   # nenhuma moldura em volta (ex.: ícones menores e colados)
+        return None
+    return melhor[1]
+
+
+def png_b64(imagem):
+    buf = io.BytesIO()
+    imagem.save(buf, 'PNG')
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def de_b64(texto):
+    return Image.open(io.BytesIO(base64.b64decode(texto))).convert('RGB')
+
+
+# ---------------------------------------------------------------------------
+# Conversa com o OBS
+# ---------------------------------------------------------------------------
+class ErroObs(Exception):
+    """Motivo para a pessoa (em português), ex.: OBS fechado, WebSocket desligado, sem Captura de jogo."""
+
+
+def conectar():
+    c = obs_live.conexao_obs()
+    if c is None:
+        raise ErroObs('Não achei a configuração do OBS neste PC (o OBS está instalado?).')
+    if not c['ativo']:
+        raise ErroObs('Ligue o WebSocket do OBS: Ferramentas › Configurações do servidor WebSocket › Ativar.')
+    try:
+        return obs_live._ObsWs(c['porta'], c['senha'], timeout=4)
+    except ConnectionError as e:
+        if '4009' in str(e):
+            raise ErroObs('O OBS recusou a senha: abra Ferramentas › Configurações do servidor WebSocket e clique em OK.') from e
+        raise ErroObs('Sem conexão com o OBS: ele está aberto?') from e
+    except OSError as e:
+        raise ErroObs('Sem conexão com o OBS: ele está aberto?') from e
+
+
+def achar_fonte(ws):
+    """Nome da Captura de jogo do Tibia no OBS (a que aponta para o client.exe), ou None."""
+    capturas = [i['inputName'] for i in ws.pedir('GetInputList', {}).get('inputs', []) if i.get('inputKind') == 'game_capture']
+    for nome in capturas:
+        try:
+            janela = str(ws.pedir('GetInputSettings', {'inputName': nome}).get('inputSettings', {}).get('window', ''))
+        except RuntimeError:
+            continue
+        if 'client.exe' in janela.lower() or 'tibia' in janela.lower():
+            return nome
+    for nome in capturas:
+        if 'tibia' in nome.lower():
+            return nome
+    return None
+
+
+def foto(ws, fonte):
+    """A imagem da fonte no OBS, no tamanho real (Image RGB)."""
+    r = ws.pedir('GetSourceScreenshot', {'sourceName': fonte, 'imageFormat': 'jpg', 'imageCompressionQuality': 92})
+    return Image.open(io.BytesIO(base64.b64decode(r['imageData'].split(',', 1)[1]))).convert('RGB')
+
+
+def foto_agora():
+    """Uma foto avulsa (para escolher o ícone): (Image, nome da fonte). Levanta ErroObs com o motivo."""
+    ws = conectar()
+    try:
+        fonte = achar_fonte(ws)
+        if not fonte:
+            raise ErroObs('Não achei a Captura de jogo do Tibia no OBS (fonte "Captura de jogo" apontando para o Tibia).')
+        im = foto(ws, fonte)
+    finally:
+        ws.fechar()
+    if _brilho(im) < 3:
+        raise ErroObs('A imagem do Tibia no OBS está preta: deixe a cena com a Captura de jogo aberta e o Tibia na tela.')
+    return im, fonte
+
+
+class Leitor:
+    """Lê os ícones marcados 4x por segundo enquanto houver timer "Ler do OBS" ligado.
+    ao_ler(id, situacao, texto, quando) é chamada a cada leitura; status diz como está a conexão."""
+
+    def __init__(self, ao_ler):
+        self._ao_ler = ao_ler
+        self._icones = {}        # id -> (caixa, Image do ícone pronto)
+        self._trava = threading.Lock()
+        self._acordar = threading.Event()
+        self._thread = None
+        self.status = ''         # '' = lendo; senão, o motivo de não estar lendo
+
+    def definir(self, icones):
+        """icones: {id: (caixa, Image pronta)}. Vazio = para de ler (e fecha a conexão)."""
+        with self._trava:
+            self._icones = dict(icones)
+            if self._icones and self._thread is None:
+                self._thread = threading.Thread(target=self._rodar, name='leitor-obs', daemon=True)
+                self._thread.start()
+        self._acordar.set()
+
+    def _rodar(self):
+        ws, fonte, espera = None, None, 0.0
+        while True:
+            with self._trava:
+                icones = dict(self._icones)
+                if not icones:
+                    self._thread = None   # dentro da trava: um definir() logo depois cria outra thread
+                    break
+            if time.monotonic() < espera:
+                self._acordar.wait(0.5)
+                self._acordar.clear()
+                continue
+            try:
+                if ws is None:
+                    ws = conectar()
+                    fonte = achar_fonte(ws)
+                    if not fonte:
+                        raise ErroObs('Não achei a Captura de jogo do Tibia no OBS.')
+                quando = time.monotonic()
+                im = foto(ws, fonte)
+                self.status = ''
+                for tid, (caixa, pronto) in icones.items():
+                    if caixa[2] > im.width or caixa[3] > im.height:
+                        self._ao_ler(tid, 'nao_confere', None, quando)
+                        continue
+                    situacao, segundos = ler(im.crop(tuple(caixa)), pronto)
+                    self._ao_ler(tid, situacao, segundos, quando)
+                time.sleep(max(0.0, INTERVALO - (time.monotonic() - quando)))
+            except Exception as e:   # OBS fechou, senha trocou, fonte sumiu: tenta de novo em 5 s
+                self.status = str(e) if isinstance(e, ErroObs) else 'Sem conexão com o OBS: ele está aberto?'
+                for tid in icones:
+                    self._ao_ler(tid, 'sem_obs', None, time.monotonic())
+                if ws:
+                    try:
+                        ws.fechar()
+                    except Exception:
+                        pass
+                ws, espera = None, time.monotonic() + 5
+        if ws:
+            try:
+                ws.fechar()
+            except Exception:
+                pass
+        self.status = ''

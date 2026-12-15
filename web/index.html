@@ -3328,10 +3328,11 @@ function renderAudio() {
   const donos = [...new Set(c.timers.map((t) => (t.personagem || '').trim()).filter((p) => p && !mesmoPers(p, MEUS.atual)))];
   const copiar = MEUS.atual && donos.length ? `<div class="acoes" style="margin:0 0 10px;align-items:center"><label class="campo-label" for="au-copiar-de" style="margin:0">Copiar timers de</label>
     <select id="au-copiar-de" style="width:auto;min-width:160px">${donos.map((p) => `<option value="${esc(p)}">${esc(p)} (${doPers(c.timers, p).length})</option>`).join('')}</select><button class="btn btn-sm" id="au-copiar">Copiar</button></div>` : '';
-  $('au-lista').innerHTML = htmlDonoDaLista(c.timers, MEUS.atual, 'os timers') + copiar + (meus.length ? meus.map((t) => `<div class="card calmo au-item ${t.ativo ? '' : 'inativo'}" data-au="${t.id}">
-      <div><div class="au-nome">${esc(t.nome)}</div><div class="au-info">${esc(MODOS_AU.find((m) => m[0] === t.modo)[1])} · ${fmtDurMs(t.duracao)}${t.antes ? ` · avisa ${fmtDurMs(t.antes)} antes` : ''} · ${t.sem_som ? '🔇 Sem som' : `🔊 ${esc(nomeSom(t.som))} ${t.volume}%`}${t.alerta ? ' · 📢 alerta' : ''}${t.barra ? ' · ▬ barra' : ''}</div></div>
-      <span class="au-tecla" title="Tecla que começa o timer">${esc(AU.teclas[t.id] || '—')}</span>
-      <div class="au-tempo"><span class="barra-el"><i style="width:0%"></i></span><b>${fmtDur(t.duracao)}</b></div>
+  const avisoObs = meus.some((t) => t.gatilho === 'obs') ? '<div class="card calmo au-obs-aviso" id="au-obs-aviso" style="display:none"></div>' : '';
+  $('au-lista').innerHTML = htmlDonoDaLista(c.timers, MEUS.atual, 'os timers') + copiar + avisoObs + (meus.length ? meus.map((t) => `<div class="card calmo au-item ${t.ativo ? '' : 'inativo'}" data-au="${t.id}">
+      <div><div class="au-nome">${esc(t.nome)}</div><div class="au-info">${t.gatilho === 'obs' ? `👁 Lê do OBS${t.obs && t.obs.icone ? '' : ' (falta escolher o ícone)'}` : `${esc(MODOS_AU.find((m) => m[0] === t.modo)[1])} · ${fmtDurMs(t.duracao)}`}${t.antes ? ` · avisa ${fmtDurMs(t.antes)} antes` : ''} · ${t.sem_som ? '🔇 Sem som' : `🔊 ${esc(nomeSom(t.som))} ${t.volume}%`}${t.alerta ? ' · 📢 alerta' : ''}${t.barra ? ' · ▬ barra' : ''}</div></div>
+      ${t.gatilho === 'obs' ? `<span class="au-tecla au-tecla-obs" title="Ícone lido na imagem do OBS">${t.obs && t.obs.icone ? `<img src="data:image/png;base64,${t.obs.icone}" alt="">` : '👁'}</span>` : `<span class="au-tecla" title="Tecla que começa o timer">${esc(AU.teclas[t.id] || '—')}</span>`}
+      <div class="au-tempo"><span class="barra-el"><i style="width:0%"></i></span><b>${t.gatilho === 'obs' ? '—' : fmtDur(t.duracao)}</b></div>
       <div class="au-acoes"><label class="check" title="Ativo"><input type="checkbox" data-au-ativo="${t.id}" ${t.ativo ? 'checked' : ''}></label>
         <button class="btn btn-sm" data-au-ouvir="${t.id}" ${t.sem_som ? 'disabled' : ''} title="Ouvir o som">▶</button>
         <button class="btn btn-sm" data-au-editar="${t.id}">✎ Editar</button>
@@ -3369,15 +3370,21 @@ function mostrarEstadoAudio(est) {
     const rodando = e.restante !== null && e.restante !== undefined;
     card.classList.toggle('rodando', rodando);
     card.querySelector('.au-tempo i').style.width = rodando ? `${(e.restante / e.duracao * 100).toFixed(1)}%` : '0%';
-    card.querySelector('.au-tempo b').textContent = fmtDur(rodando ? e.restante : e.duracao);
+    card.querySelector('.au-tempo b').textContent = rodando ? fmtDur(e.restante) : (e.obs !== undefined ? (TEXTO_OBS[e.obs] || '—') : fmtDur(e.duracao));
   }
+  const aviso = $('au-obs-aviso');
+  if (aviso) { aviso.style.display = est.obs ? '' : 'none'; aviso.textContent = est.obs ? `👁 Ler do OBS: ${est.obs}` : ''; }
 }
+// o que o timer "Ler do OBS" viu na última foto (quando não está contando; um número ali é só o cooldown de grupo)
+const TEXTO_OBS = { pronta: 'pronta', escura: '…', nao_confere: 'ícone?', sem_obs: 'sem OBS', cd: 'pronta' };
 window.audioEstado = (est) => { if (AU) { AU.estado = est; mostrarEstadoAudio(est); } };
 
 async function abrirFormAudio(id) {
   await pararTesteVivo();
   const base = id ? AU.cfg.timers.find((t) => t.id === id) : null;
-  auEditando = JSON.parse(JSON.stringify(base || { id: '', nome: '', tecla: { vk: 0, nome: '' }, duracao: 60, modo: 'reinicia', antes: 0, som: 'padrao:Potion.mp3', volume: 100, ativo: true, alerta: false, barra: false, cor: 'amarelo', mensagem: '', fonte: 34, visual: {estilo: 'simples', familia: 'Segoe UI', intensidade: 22, glow: false, sombra: false, borda: false}, fixo: false, piscar: 0, piscar_apos_finalizar: false }));
+  auEditando = JSON.parse(JSON.stringify(base || { id: '', nome: '', tecla: { vk: 0, nome: '' }, duracao: 60, modo: 'reinicia', antes: 0, som: 'padrao:Potion.mp3', volume: 100, ativo: true, alerta: false, barra: false, cor: 'amarelo', mensagem: '', fonte: 34, visual: {estilo: 'simples', familia: 'Segoe UI', intensidade: 22, glow: false, sombra: false, borda: false}, fixo: false, piscar: 0, piscar_apos_finalizar: false, gatilho: 'tecla', obs: { caixa: [], icone: '', minimo: 3 } }));
+  auEditando.gatilho ||= 'tecla';
+  auEditando.obs ||= { caixa: [], icone: '', minimo: 3 };
   auEditando.pos_alerta ||= {...AU.cfg.alerta};
   auEditando.cfg_barra ||= {...AU.cfg.barra};
   auReferencias.clear();
@@ -3387,18 +3394,30 @@ async function abrirFormAudio(id) {
 }
 function desenharFormAudio() {
   const t = auEditando;
+  const obs = t && t.gatilho === 'obs';
   atualizarEditorAudio();
   if (!t) { $('au-form').innerHTML = ''; $('au-form-visual').innerHTML = ''; $('au-form-acoes').innerHTML = ''; $('au-form-bar').innerHTML = ''; $('au-form-cor').innerHTML = ''; atualizarEditorAudio(); atualizarPreviaAudio(); return; }
   $('au-form').innerHTML = `<div class="card au-form" style="margin-top:16px">
     <h2 class="sub">${t.id ? 'Editar timer' : 'Novo timer'}</h2>
-    <div class="campos">
-      <div><label class="campo-label" for="auf-nome">Nome</label><input type="text" id="auf-nome" value="${esc(t.nome)}" placeholder="Nome do timer"></div>
-      <div><label class="campo-label">Tecla</label><div class="linha-pasta" style="margin:0">
+    <div>
+    <label class="campo-label">Como o timer começa</label>
+    <div class="au-modos au-gatilhos">${GATILHOS_AU.map(([k, nm, d]) => `<div class="au-modo ${t.gatilho === k ? 'on' : ''}" data-auf-gatilho="${k}"><b>${nm}</b>${infoAudio(d)}</div>`).join('')}</div>
+    <div class="campos" style="margin-top:12px">
+      <div><label class="campo-label" for="auf-nome">Nome</label><input type="text" id="auf-nome" value="${esc(t.nome)}" placeholder="${obs ? 'Ex.: UE' : 'Nome do timer'}"></div>
+      <div ${obs ? 'style="display:none"' : ''}><label class="campo-label">Tecla</label><div class="linha-pasta" style="margin:0">
         <span class="au-tecla" id="auf-tecla">${esc(t._teclaTexto || '—')}</span><button class="btn btn-sm" id="auf-gravar">⌨ Gravar tecla</button></div></div>
-      ${campoMs('auf-dur', 'Duração', t.duracao)}
+      <div ${obs ? 'style="display:none"' : ''}>${campoMs('auf-dur', 'Duração', t.duracao)}</div>
+      <div ${obs ? '' : 'style="display:none"'}><label class="campo-label" for="auf-obs-min">Ignorar cooldown menor que (s) ${infoAudio('Usar outra magia de ataque escurece o ícone por uns 2 s (cooldown de grupo). Cooldown menor que este valor não conta.')}</label>
+        <input type="number" class="num" id="auf-obs-min" min="1" max="60" step="0.5" value="${t.obs.minimo}"></div>
     </div>
-    <label class="campo-label" style="margin-top:12px">Ativação</label>
-    <div class="au-modos">${MODOS_AU.map(([k, nm, d]) => `<div class="au-modo ${t.modo === k ? 'on' : ''}" data-auf-modo="${k}"><b>${nm}</b>${infoAudio(d)}</div>`).join('')}</div>
+    <div class="au-obs" ${obs ? '' : 'style="display:none"'}>
+      <span class="au-obs-icone">${t.obs.icone ? `<img src="data:image/png;base64,${t.obs.icone}" alt="Ícone escolhido">` : '?'}</span>
+      <div><button class="btn btn-sm" id="auf-obs-escolher">📷 ${t.obs.icone ? 'Trocar o ícone' : 'Escolher o ícone no OBS'}</button>
+        <div class="au-obs-txt">${t.obs.icone ? 'O app olha este ícone na imagem do OBS e lê o tempo escrito nele.' : 'Com a magia pronta (sem cooldown), clique no ícone dela na imagem do OBS.'}</div></div>
+    </div>
+    </div>
+    <label class="campo-label" style="margin-top:12px${obs ? ';display:none' : ''}">Ativação</label>
+    <div class="au-modos" ${obs ? 'style="display:none"' : ''}>${MODOS_AU.map(([k, nm, d]) => `<div class="au-modo ${t.modo === k ? 'on' : ''}" data-auf-modo="${k}"><b>${nm}</b>${infoAudio(d)}</div>`).join('')}</div>
     <div class="campos" style="margin-top:12px">
       <div><label class="campo-label" for="auf-som">Som</label><div class="linha-pasta" style="margin:0">
         <select id="auf-som">${AU.sons.map((x) => `<option value="${esc(x.id)}" ${x.id === t.som ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>
@@ -3430,7 +3449,7 @@ function desenharFormAudio() {
       </div>
       <div><label class="campo-label" for="auf-piscar-final">Ao finalizar ${infoAudio('Escolha como o aviso aparece depois que a contagem chega a zero. O teste mostra esta opção.')}</label>
         <select id="auf-piscar-final"><option value="estatico" ${!t.piscar_apos_finalizar ? 'selected' : ''}>Ficar estático</option><option value="piscar" ${t.piscar_apos_finalizar ? 'selected' : ''}>Piscar</option></select>
-        <label class="check" style="margin-top:8px"><input type="checkbox" id="auf-fixo" ${t.fixo ? 'checked' : ''}> Manter o aviso até pressionar a tecla novamente ${infoAudio('O aviso só é removido ao pressionar novamente o atalho configurado para este timer, com os mesmos modificadores.')}</label></div>
+        <label class="check" style="margin-top:8px"><input type="checkbox" id="auf-fixo" ${t.fixo ? 'checked' : ''}> ${obs ? `Manter o aviso até usar a magia de novo ${infoAudio('O aviso sai da tela quando o ícone entra em cooldown outra vez.')}` : `Manter o aviso até pressionar a tecla novamente ${infoAudio('O aviso só é removido ao pressionar novamente o atalho configurado para este timer, com os mesmos modificadores.')}`}</label></div>
     </div>
   </div>`;
   $('au-form-acoes').innerHTML = `<div class="acoes" style="margin-top:14px"><button class="btn btn-primary" id="auf-salvar">💾 Salvar timer</button><button class="btn" id="auf-cancelar">Cancelar</button></div>`;
@@ -3438,6 +3457,12 @@ function desenharFormAudio() {
   mostrarCfgBarra();
   montarReferenciasAudio();
   $('auf-nome').addEventListener('input', () => { t.nome = $('auf-nome').value; });
+  document.querySelectorAll('[data-auf-gatilho]').forEach((m) => m.addEventListener('click', () => {
+    if (t.gatilho === m.dataset.aufGatilho) return;
+    t.gatilho = m.dataset.aufGatilho; desenharFormAudio();
+  }));
+  $('auf-obs-min').addEventListener('input', () => { const v = parseFloat($('auf-obs-min').value); if (v >= 1) t.obs.minimo = Math.min(60, v); });
+  $('auf-obs-escolher').addEventListener('click', () => escolherIconeObs(t));
   ['m', 's', 'ms'].forEach((k) => {
     $('auf-dur-' + k).addEventListener('input', () => { const d = lerMs('auf-dur'); if (d > 0) t.duracao = d; });
     $('auf-antes-' + k).addEventListener('input', () => { t.antes = lerMs('auf-antes'); });
@@ -3478,9 +3503,14 @@ function desenharFormAudio() {
   });
   $('auf-cancelar').addEventListener('click', async () => { await pararTesteVivo(); auEditando = null; desenharFormAudio(); });
   $('auf-salvar').addEventListener('click', async () => {
-    if (!t.tecla || !t.tecla.vk) { toast('Grave a tecla do timer.', true); return; }
-    if (!(lerMs('auf-dur') >= 0.1)) { toast('Coloque a duração do timer (mínimo 100 ms).', true); return; }
-    if (t.antes >= t.duracao) { toast('O aviso tem que ser antes do fim: menor que a duração.', true); return; }
+    if (t.gatilho === 'obs') {
+      if (!t.obs.icone) { toast('Escolha o ícone da magia no OBS.', true); return; }
+      if (!(t.nome || '').trim()) { toast('Dê um nome ao timer (ex.: UE).', true); return; }
+    } else {
+      if (!t.tecla || !t.tecla.vk) { toast('Grave a tecla do timer.', true); return; }
+      if (!(lerMs('auf-dur') >= 0.1)) { toast('Coloque a duração do timer (mínimo 100 ms).', true); return; }
+      if (t.antes >= t.duracao) { toast('O aviso tem que ser antes do fim: menor que a duração.', true); return; }
+    }
     await pararTesteVivo();
     const limpo = { ...t }; delete limpo._teclaTexto;
     const i = AU.cfg.timers.findIndex((x) => x.id && x.id === t.id);
@@ -3491,6 +3521,94 @@ function desenharFormAudio() {
     await salvarAudio();
     toast('Timer salvo!');
   });
+}
+const GATILHOS_AU = [
+  ['tecla', '⌨ Tecla (tempo fixo)', 'Começa quando você aperta a tecla e conta a duração que você escolher.'],
+  ['obs', '👁 Ler do OBS (cooldown da magia)', 'Lê o tempo escrito no ícone da magia, pela Captura de jogo do OBS. Segue o cooldown de verdade, inclusive quando outra magia o corta (ex.: beam e UE). Só lê a imagem do OBS: não mexe no Tibia.'],
+];
+// Janela "Escolher o ícone": foto do Tibia vinda do OBS -> clique perto do ícone -> lupa -> clique no ícone.
+async function escolherIconeObs(t) {
+  let fundo = $('modal-obs-icone');
+  if (!fundo) {
+    fundo = document.createElement('div');
+    fundo.className = 'modal-fundo'; fundo.id = 'modal-obs-icone';
+    fundo.innerHTML = `<div class="modal-caixa obs-escolha">
+      <div class="h-titulo"><h3>Escolha o ícone da magia</h3></div>
+      <div class="obs-passo" id="obs-passo">Pegando a imagem do OBS…</div>
+      <div class="obs-foto"><img id="obs-foto" alt="Imagem do Tibia no OBS"></div>
+      <div class="obs-lupa-linha"><canvas id="obs-lupa" width="640" height="320"></canvas>
+        <div class="obs-escolhido"><div id="obs-escolhido-img"></div><div id="obs-escolhido-txt"></div>
+          <div class="obs-ajuste" id="obs-ajuste" style="display:none">Ajuste fino:
+            <button class="btn btn-sm" data-obs-mover="-1,0" title="1 px para a esquerda">◀</button><button class="btn btn-sm" data-obs-mover="0,-1" title="1 px para cima">▲</button>
+            <button class="btn btn-sm" data-obs-mover="0,1" title="1 px para baixo">▼</button><button class="btn btn-sm" data-obs-mover="1,0" title="1 px para a direita">▶</button></div></div></div>
+      <div class="modal-acoes"><button class="btn" id="obs-nova">🔄 Nova foto</button><button class="btn" id="obs-cancelar">Cancelar</button>
+        <button class="btn btn-primary" id="obs-usar" disabled>Usar este ícone</button></div></div>`;
+    document.body.append(fundo);
+  }
+  const ZOOM = 4, LW = 160, LH = 80;   // a lupa mostra 160x80 px da imagem, 4x maior
+  let lupa = null, escolhido = null;
+  const passo = (txt) => { $('obs-passo').textContent = txt; };
+  const fechar = () => { fundo.style.display = 'none'; };
+  const desenharLupa = () => {
+    const cv = $('obs-lupa'), ctx = cv.getContext('2d'), img = $('obs-foto');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    if (!lupa) return;
+    ctx.drawImage(img, lupa.x, lupa.y, LW, LH, 0, 0, LW * ZOOM, LH * ZOOM);
+    if (escolhido) {
+      const [x0, y0, x1, y1] = escolhido.caixa;
+      ctx.strokeStyle = escolhido.numero ? '#ff463c' : '#5ae66e'; ctx.lineWidth = 3;
+      ctx.strokeRect((x0 - lupa.x) * ZOOM, (y0 - lupa.y) * ZOOM, (x1 - x0) * ZOOM, (y1 - y0) * ZOOM);
+    }
+  };
+  const foto = async () => {
+    lupa = escolhido = null; $('obs-usar').disabled = true; $('obs-ajuste').style.display = 'none';
+    $('obs-escolhido-img').innerHTML = ''; $('obs-escolhido-txt').textContent = '';
+    $('obs-foto').removeAttribute('src'); desenharLupa();
+    passo('Pegando a imagem do OBS…');
+    const r = await api.audio_obs_foto();
+    if (!r.ok) { passo('⚠ ' + r.erro); return; }
+    $('obs-foto').src = r.imagem;
+    passo('1) Clique perto do ícone da magia (com ela pronta, sem cooldown).');
+  };
+  $('obs-foto').onclick = (e) => {
+    const img = e.currentTarget;
+    const x = e.offsetX * img.naturalWidth / img.clientWidth, y = e.offsetY * img.naturalHeight / img.clientHeight;
+    lupa = { x: Math.round(Math.max(0, Math.min(img.naturalWidth - LW, x - LW / 2))), y: Math.round(Math.max(0, Math.min(img.naturalHeight - LH, y - LH / 2))) };
+    escolhido = null; $('obs-usar').disabled = true;
+    desenharLupa();
+    passo('2) Agora clique em cima do ícone, na lupa.');
+  };
+  const marcar = async (x, y, exato) => {
+    const r = await api.audio_obs_marcar(Math.round(x), Math.round(y), !!exato);
+    if (!r.ok) { passo('⚠ ' + r.erro); return; }
+    escolhido = r; desenharLupa();
+    $('obs-ajuste').style.display = '';
+    $('obs-escolhido-img').innerHTML = `<img src="data:image/png;base64,${r.icone}" alt="Ícone escolhido">`;
+    $('obs-escolhido-txt').textContent = r.numero ? `Este ícone está em cooldown (mostra ${r.numero}). Espere a magia ficar pronta e clique em Nova foto.` : 'É este? Clique em Usar este ícone.';
+    $('obs-usar').disabled = !!r.numero;
+    passo(r.numero ? '⚠ A magia está em cooldown nesta foto.' : '3) Confira o ícone (se a moldura verde ficou torta, use o ajuste fino) e clique em Usar este ícone.');
+  };
+  $('obs-lupa').onclick = (e) => {
+    if (!lupa) return;
+    const cv = e.currentTarget;
+    marcar(lupa.x + e.offsetX * cv.width / cv.clientWidth / ZOOM, lupa.y + e.offsetY * cv.height / cv.clientHeight / ZOOM);
+  };
+  fundo.querySelectorAll('[data-obs-mover]').forEach((b) => { b.onclick = () => {
+    if (!escolhido) return;
+    const [dx, dy] = b.dataset.obsMover.split(',').map(Number);
+    marcar(escolhido.caixa[0] + dx, escolhido.caixa[1] + dy, true);
+  }; });
+  $('obs-nova').onclick = foto;
+  $('obs-cancelar').onclick = fechar;
+  $('obs-usar').onclick = () => {
+    if (!escolhido || escolhido.numero) return;
+    t.obs = { ...t.obs, caixa: escolhido.caixa, icone: escolhido.icone };
+    fechar(); desenharFormAudio();
+    toast('Ícone escolhido. Salve o timer para começar a ler.');
+  };
+  fundo.style.display = 'flex';
+  await foto();
 }
 const CORES_AU = [['branco', 'Branco'], ['amarelo', 'Amarelo'], ['laranja', 'Laranja'], ['vermelho', 'Vermelho'], ['verde', 'Verde']];
 const HEX_AU = { branco: '#FFFFFF', amarelo: '#FFE63C', laranja: '#FF961E', vermelho: '#FF463C', verde: '#5AE66E' };
@@ -3519,7 +3637,7 @@ function mudouAlertaPos() {
 ['aua-x', 'aua-y'].forEach((id) => $(id).addEventListener('input', mudouAlertaPos));
 // testes: mostram do jeito que está na tela agora (mesmo antes de salvar)
 function testarMsg(t, vivo) {
-  const auto = `${t.nome || 'Poção'} acabou!`;
+  const auto = t.gatilho === 'obs' ? `${t.nome || 'Magia'} pronta!` : `${t.nome || 'Poção'} acabou!`;
   api.audio_testar_alerta(t.texto_cor_tempo ? corProgressoAudio(1) : (t.cor_texto || t.cor || 'amarelo'), (t.mensagem || '').trim() || auto, t.fonte || 34, t.pos_alerta || AU.cfg.alerta, vivo ? 0 : 4, !!t.piscar_apos_finalizar, t.visual, t.texto_cor_tempo ? {fracao:1,duracao:vivo ? 6 : 4,loop:!!vivo} : null);
 }
 function testarBarra(t, vivo) { api.audio_testar_barras(t.cfg_barra || AU.cfg.barra, t.nome || 'Timer', t.cor_barra || t.cor || 'amarelo', !!vivo, t.barra_cor_tempo ?? AU.cfg.barra.cor_tempo); }
