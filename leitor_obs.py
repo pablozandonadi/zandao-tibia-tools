@@ -229,22 +229,36 @@ def tem_texto_slot(icone):
     return sum(claro[y][x] for y in range(SLOT_TOPO - 1, min(TAMANHO, SLOT_TOPO + 9)) for x in range(TAMANHO // 3, TAMANHO)) >= 12
 
 
+SLOT_TROCA = 0.15      # fração do desenho que mudou bastante: acima disso é outra coisa no slot (o anel animado muda até 9%)
+
+
+def _desenho_slot(icone):
+    """Só o desenho do item (sem a faixa do número), em RGB e 32 px."""
+    im = icone.convert('RGB')
+    if im.size != (TAMANHO, TAMANHO):
+        im = im.resize((TAMANHO, TAMANHO), Image.NEAREST)
+    return im.crop((0, 0, TAMANHO, SLOT_TOPO))
+
+
+def _vivos(desenho):
+    """Pixels com cor ou claros. O slot vazio é só o fundo cinza e a silhueta apagada: 0. Um item: dezenas."""
+    b = desenho.tobytes()
+    return sum((max(p) - min(p) > 40) or (sum(p) > 390) for p in zip(b[0::3], b[1::3], b[2::3]))
+
+
 def ler_slot(icone, item):
     """Situação do slot agora: ('conta', "348") com o número; ('conta', None) com um número que não sei ler;
-    ('vazio', None) sem número e com outra coisa no lugar do item (acabou: sumiu ou descarregou);
+    ('vazio', None) sem número e sem o item (o slot vazio, ou outra coisa no lugar: acabou, sumiu ou descarregou);
     ('nao_confere', None) sem número mas com o mesmo item (um cursor tapando o número, por exemplo).
     item: foto do slot com o item equipado (Image)."""
     texto = ler_contagem(icone)
     if texto or tem_texto_slot(icone):
         return 'conta', texto
-    a, b = icone.convert('RGB'), item.convert('RGB')
-    if b.size != a.size:
-        b = b.resize(a.size)
-    corte = (0, 0, a.width, a.height * SLOT_TOPO // TAMANHO)   # só o desenho do item, sem o número
-    pequeno = (8, 6)
-    diferenca = ImageStat.Stat(ImageChops.difference(a.crop(corte).resize(pequeno, Image.BOX),
-                                                     b.crop(corte).resize(pequeno, Image.BOX)).convert('L')).mean[0]
-    return ('nao_confere' if diferenca <= LIMIAR_PRONTA else 'vazio'), None
+    a, b = _desenho_slot(icone), _desenho_slot(item)
+    if _vivos(a) < max(8, _vivos(b) // 4):
+        return 'vazio', None
+    mudou = sum(p > 40 for p in ImageChops.difference(a, b).convert('L').tobytes()) / (a.width * a.height)
+    return ('vazio' if mudou > SLOT_TROCA else 'nao_confere'), None
 
 
 SLOT_DIREITA = 30       # última coluna do número, num slot de 32 px

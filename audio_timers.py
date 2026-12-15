@@ -343,7 +343,8 @@ class EstadoSlot(EstadoObs):
     Avisa uma vez quando o número chega a cfg["obs"]["abaixo"] e de novo quando o item acaba: some do slot (cargas)
     ou descarrega (tempo) e o número desaparece. Volta a vigiar quando um item com número aparece no slot."""
     FALTAS = 6     # pontos seguidos sem o item para dizer que acabou: "vazio" vale 3, o mesmo item sem número vale 1
-                   # (2 fotos com outra coisa no slot, ou 6 fotos sem o número: um cursor passando por cima não basta)
+                   # (2 fotos com o slot vazio, ou 6 fotos sem o número: um cursor passando por cima não basta).
+                   # Na última carga (ou no último minuto), uma foto com o slot vazio já basta.
 
     def __init__(self, cfg):
         super().__init__(cfg)
@@ -357,6 +358,14 @@ class EstadoSlot(EstadoObs):
     def usar_cfg(self, cfg):
         super().usar_cfg(cfg)
         self.cfg["antes"], self.cfg["barra"] = 0, False
+
+    @property
+    def no_fim(self):
+        """O item está na última carga ou no último minuto: o motor lê o OBS sem pausa e uma foto vazia já basta."""
+        if not self._tem or not self.conta:
+            return False
+        valor = int(self.conta.rstrip("m"))
+        return valor <= 1 if self.conta.endswith("m") else valor <= 2
 
     def leitura(self, agora, situacao, texto=None):
         """Uma leitura do slot. Devolve True quando o item (re)apareceu, para tirar o aviso de "acabou" da tela."""
@@ -379,7 +388,7 @@ class EstadoSlot(EstadoObs):
             return False
         # sem o número: outra coisa no lugar (ou "0") vale 3; o mesmo item sem número (cursor em cima?) vale 1
         self._faltas += 3 if situacao in ("vazio", "conta") else 1
-        if self._faltas >= self.FALTAS:
+        if self._faltas >= (3 if self.no_fim else self.FALTAS):
             self._tem, self._avisou, self._faltas = False, False, 0
             self.conta, self.cfg["_resta"] = "", ""
             self.fim, self.tocou = agora, False   # o motor toca o som e mostra "acabou" no próximo passo
@@ -691,6 +700,8 @@ class Motor:
         with self._trava:
             faltas = []
             for e in self.estados.values():
+                if isinstance(e, EstadoSlot) and e.no_fim:
+                    return 0.0   # colar/anel na última carga: uma foto atrás da outra para avisar assim que acabar
                 if isinstance(e, EstadoObs) and e.rodando:
                     antes = min(e.cfg["antes"], e.cfg["duracao"])
                     faltas.append(e.fim - agora)

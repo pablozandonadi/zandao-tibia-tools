@@ -110,9 +110,10 @@ class SoAdmin(unittest.TestCase):
 
 class ItemNoSlot(unittest.TestCase):
     """Cargas e tempo embaixo do colar/anel, lidos de fotos do OBS (slot de 32 px)."""
-    # tira com um slot de cada valor (16 do colar de cargas, 2 do anel de tempo, o colar "50" e o anel vazio)
+    # tira com um slot de cada valor (16 do colar de cargas, 2 do anel de tempo, o colar "50", o anel vazio,
+    # o colar de 5 cargas (com 4) e o slot do colar vazio logo depois que ele acabou)
     ROTULOS = ['348', '339', '326', '321', '311', '310', '300', '298', '285', '277', '271', '265', '257', '244', '232',
-               '219', '56m', '51m', '50', None]
+               '219', '56m', '51m', '50', None, '4', None]
 
     def slots(self):
         tira = Image.open(os.path.join(AQUI, 'test_leitor_obs_slots.png'))
@@ -122,16 +123,28 @@ class ItemNoSlot(unittest.TestCase):
         self.assertEqual([leitor_obs.ler_contagem(s) for s in self.slots()], self.ROTULOS)
 
     def test_slot_vazio_nao_tem_numero(self):
+        self.assertFalse(leitor_obs.tem_texto_slot(self.slots()[19]))
         self.assertFalse(leitor_obs.tem_texto_slot(self.slots()[-1]))
 
     def test_situacao_do_slot(self):
         s = self.slots()
-        colar, anel_vazio = s[0], s[-1]
+        colar, anel_vazio = s[0], s[19]
         self.assertEqual(leitor_obs.ler_slot(colar, colar), ('conta', '348'))
         self.assertEqual(leitor_obs.ler_slot(anel_vazio, colar), ('vazio', None))   # o item sumiu
         sem_numero = colar.copy()
         sem_numero.paste((40, 40, 40), (0, 23, 32, 32))   # algo tapando o número, mas o colar continua lá
         self.assertEqual(leitor_obs.ler_slot(sem_numero, colar), ('nao_confere', None))
+
+    def test_slot_do_colar_vazio_e_anel_animado(self):
+        s = self.slots()
+        colar5, vazio = s[-2], s[-1]
+        # o slot vazio tem só o fundo e a silhueta apagada: é "vazio" logo na primeira foto
+        self.assertEqual(leitor_obs.ler_slot(vazio, colar5), ('vazio', None))
+        self.assertEqual(leitor_obs.ler_slot(vazio, s[0]), ('vazio', None))
+        # o anel brilha (animado): sem o número, outro quadro do mesmo anel continua sendo o anel
+        anel_a, anel_b = s[16].copy(), s[17]
+        anel_a.paste((40, 40, 40), (0, 23, 32, 32))
+        self.assertEqual(leitor_obs.ler_slot(anel_a, anel_b), ('nao_confere', None))
 
     def test_encaixa_o_slot_pelo_numero(self):
         # esquerda: colar de cargas (357) e anel de tempo (57m); direita: colar "50" e anel vazio
@@ -192,6 +205,20 @@ class EstadoDoSlot(unittest.TestCase):
         for i in range(6):
             e.leitura(8 + i, 'nao_confere')              # sem número por 6 fotos seguidas: descarregou
         self.assertTrue(e.tick(14))
+
+    def test_ultima_carga_acaba_na_primeira_foto_vazia(self):
+        e = self.estado(abaixo=0)
+        e.leitura(0, 'conta', '3')
+        self.assertFalse(e.no_fim)
+        e.leitura(1, 'conta', '1')
+        self.assertTrue(e.no_fim)                        # o motor passa a ler sem pausa
+        e.leitura(1.2, 'vazio')
+        self.assertTrue(e.tick(1.21))                    # uma foto vazia já basta
+        self.assertFalse(e.no_fim)
+        e.leitura(5, 'conta', '2m')
+        self.assertFalse(e.no_fim)
+        e.leitura(65, 'conta', '1m')
+        self.assertTrue(e.no_fim)
 
     def test_zero_conta_como_acabou_e_sem_obs_nao(self):
         e = self.estado(abaixo=0)
@@ -332,6 +359,9 @@ class MotorComObs(unittest.TestCase):
         m = self.motor([colar])
         self.assertIsInstance(m.estados['c'], at.EstadoSlot)
         self.assertEqual(m._icones_obs()['c'][2], 'slot')
+        self.assertEqual(m._ritmo_obs(), m.RITMO_PARADO)
+        m.estados['c'].leitura(0, 'conta', '2')
+        self.assertEqual(m._ritmo_obs(), 0.0)          # última carga: uma foto atrás da outra
 
     def test_sem_admin_nao_olha_o_obs(self):
         ue = timer_obs(personagem='Zandao')
