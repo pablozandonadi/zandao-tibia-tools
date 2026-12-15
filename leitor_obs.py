@@ -142,6 +142,143 @@ def ler(icone, pronto):
     return 'nao_confere', None
 
 
+# ---------------------------------------------------------------------------
+# Item no slot (colar, anel): cargas ("348") ou tempo ("56m") escritos embaixo do item
+# ---------------------------------------------------------------------------
+SLOT_TOPO = 23          # linha de cima do número, num slot de 32 px (o número fica no canto de baixo, à direita)
+SLOT_NOTA = 0.9         # fração mínima dos pixels de um dígito que precisam bater
+# Dígitos do número do slot (fonte diferente da do cooldown das magias): 8 linhas, # = pixel cinza-claro.
+# Tirados de 660 fotos do OBS do slot do colar (cargas) e do anel (minutos).
+GLIFOS_SLOT = {
+    '0': ('.####.', '##..##', '##..##', '##..##', '##..##', '##..##', '##..##', '.####.'),
+    '1': ('.##.', '###.', '.##.', '.##.', '.##.', '.##.', '.##.', '####'),
+    '2': ('.####.', '##..##', '....##', '...##.', '..##..', '.##...', '##....', '######'),
+    '3': ('.####.', '##..##', '....##', '..###.', '....##', '....##', '##..##', '.####.'),
+    '4': ('....#.', '...##.', '..###.', '.#.##.', '#..##.', '######', '...##.', '...##.'),
+    '5': ('.#####', '.##...', '.##...', '.####.', '....##', '....##', '##..##', '.####.'),
+    '6': ('..###.', '.##...', '##....', '#####.', '##..##', '##..##', '##..##', '.####.'),
+    '7': ('######', '....##', '...##.', '...##.', '..##..', '..##..', '.##...', '.##...'),
+    '8': ('.####.', '##..##', '##..##', '.####.', '##..##', '##..##', '##..##', '.####.'),
+    '9': ('.####.', '##..##', '##..##', '##..##', '.#####', '....##', '...##.', '.###..'),
+    'm': ('..........', '..........', '#####.###.', '##..##..##', '##..##..##', '##..##..##', '##..##..##', '##..##..##'),
+}
+
+
+def _cinza_claro(p):
+    """Pixel do número: claro e sem cor. O desenho do item quase sempre tem cor (o dente do colar é bege)."""
+    return min(p) > 140 and max(p) - min(p) < 25
+
+
+def _linhas_slot(icone):
+    im = icone.convert('RGB')
+    if im.size != (TAMANHO, TAMANHO):
+        im = im.resize((TAMANHO, TAMANHO), Image.NEAREST)
+    px = im.load()
+    return [[_cinza_claro(px[x, y]) for x in range(TAMANHO)] for y in range(TAMANHO)]
+
+
+def _glifo_slot(claro, y0, x1):
+    """O dígito que melhor termina na coluna x1: (nota, caractere, largura) ou None."""
+    melhor = None
+    for c, linhas in GLIFOS_SLOT.items():
+        w = len(linhas[0])
+        x0 = x1 - w + 1
+        if x0 < 0:
+            continue
+        ok = sum((linhas[i][j] == '#') == claro[y0 + i][x0 + j] for i in range(8) for j in range(w))
+        nota = ok / (8 * w)
+        if nota >= SLOT_NOTA and (melhor is None or (nota, w) > (melhor[0], melhor[2])):
+            melhor = (nota, c, w)
+    return melhor
+
+
+def _ler_linha_slot(claro, y0):
+    """Lê da direita para a esquerda. Cada dígito pode terminar até 5 colunas antes de onde o anterior começa
+    (espaço entre dígitos; o "1" é estreito e fica no meio do espaço de um dígito; a última coluna quase vazia
+    do "4"; um pixel solto do item). Devolve (texto, nota)."""
+    colunas = [sum(claro[y0 + i][x] for i in range(8)) for x in range(TAMANHO)]
+    x1 = next((x for x in range(TAMANHO - 1, TAMANHO // 3, -1) if colunas[x]), None)
+    texto, notas = '', []
+    while x1 is not None and x1 > 0:
+        achados = [(g, x) for x in range(x1, max(-1, x1 - 6), -1) if (g := _glifo_slot(claro, y0, x))]
+        if not achados:
+            break
+        (nota, c, w), x = max(achados, key=lambda k: (k[0][0], k[1]))
+        texto, x1 = c + texto, x - w
+        notas.append(nota)
+    return texto, (sum(notas) / len(notas) if notas else 0)
+
+
+def ler_contagem(icone):
+    """Cargas ou tempo embaixo do item do slot: "348" (cargas), "56m" (minutos), ou None se não há número legível."""
+    claro = _linhas_slot(icone)
+    melhor = ('', 0)
+    for y0 in (SLOT_TOPO - 1, SLOT_TOPO, SLOT_TOPO + 1):
+        texto, nota = _ler_linha_slot(claro, y0)
+        if texto and (len(texto), nota) > (len(melhor[0]), melhor[1]):
+            melhor = (texto, nota)
+    texto = melhor[0]
+    if not texto or not texto[0].isdigit() or 'm' in texto[:-1]:
+        return None
+    return texto
+
+
+def tem_texto_slot(icone):
+    """Há um número embaixo do item, mesmo que num formato que o leitor não conhece (ex.: horas)."""
+    claro = _linhas_slot(icone)
+    return sum(claro[y][x] for y in range(SLOT_TOPO - 1, min(TAMANHO, SLOT_TOPO + 9)) for x in range(TAMANHO // 3, TAMANHO)) >= 12
+
+
+def ler_slot(icone, item):
+    """Situação do slot agora: ('conta', "348") com o número; ('conta', None) com um número que não sei ler;
+    ('vazio', None) sem número e com outra coisa no lugar do item (acabou: sumiu ou descarregou);
+    ('nao_confere', None) sem número mas com o mesmo item (um cursor tapando o número, por exemplo).
+    item: foto do slot com o item equipado (Image)."""
+    texto = ler_contagem(icone)
+    if texto or tem_texto_slot(icone):
+        return 'conta', texto
+    a, b = icone.convert('RGB'), item.convert('RGB')
+    if b.size != a.size:
+        b = b.resize(a.size)
+    corte = (0, 0, a.width, a.height * SLOT_TOPO // TAMANHO)   # só o desenho do item, sem o número
+    pequeno = (8, 6)
+    diferenca = ImageStat.Stat(ImageChops.difference(a.crop(corte).resize(pequeno, Image.BOX),
+                                                     b.crop(corte).resize(pequeno, Image.BOX)).convert('L')).mean[0]
+    return ('nao_confere' if diferenca <= LIMIAR_PRONTA else 'vazio'), None
+
+
+SLOT_DIREITA = 30       # última coluna do número, num slot de 32 px
+
+
+def encaixar_slot(imagem, x, y):
+    """O quadrado do slot (colar, anel) em volta do clique, alinhado pelo número embaixo do item: ele fica sempre
+    nas linhas SLOT_TOPO..+7 e termina na coluna SLOT_DIREITA. None se não há um número legível ali perto."""
+    base = encaixar(imagem, x, y) or (int(x) - TAMANHO // 2, int(y) - TAMANHO // 2)
+    folga = 10
+    rx, ry = base[0] - folga, base[1] - folga
+    lado = TAMANHO + 2 * folga
+    regiao = imagem.convert('RGB').crop((rx, ry, rx + lado, ry + lado))
+    px = regiao.load()
+    claro = [[_cinza_claro(px[i, j]) for i in range(lado)] for j in range(lado)]
+    melhor = None
+    for dy in range(2 * folga + 1):
+        for dx in range(2 * folga + 1):
+            x0, y0 = rx + dx, ry + dy
+            if x0 < 0 or y0 < 0 or x0 + TAMANHO > imagem.width or y0 + TAMANHO > imagem.height:
+                continue
+            linhas = [claro[dy + j][dx:dx + TAMANHO] for j in range(TAMANHO)]
+            faixa = range(SLOT_TOPO, SLOT_TOPO + 8)
+            # teste rápido: o número termina na coluna certa e não passa da linha de cima nem da de baixo
+            if not any(linhas[j][SLOT_DIREITA] for j in faixa) or any(linhas[j][SLOT_DIREITA + 1] for j in faixa):
+                continue
+            if any(linhas[SLOT_TOPO - 1][TAMANHO // 2:]) or any(linhas[SLOT_TOPO + 8][TAMANHO // 2:]):
+                continue
+            texto, nota = _ler_linha_slot(linhas, SLOT_TOPO)
+            if texto and texto[0].isdigit() and (melhor is None or (len(texto), nota) > melhor[0]):
+                melhor = ((len(texto), nota), (x0, y0, x0 + TAMANHO, y0 + TAMANHO))
+    return melhor[1] if melhor else None
+
+
 def encaixar(imagem, x, y, tamanho=TAMANHO):
     """O quadrado do ícone em volta do ponto clicado: (x0, y0, x1, y1). As 4 linhas logo fora do ícone são a moldura
     do espaço da barra, quase lisas, enquanto o desenho do ícone varia muito: fica o quadrado de moldura mais lisa."""
@@ -275,7 +412,8 @@ class Leitor:
         self.status = ''         # '' = lendo; senão, o motivo de não estar lendo
 
     def definir(self, icones):
-        """icones: {id: (caixa, Image pronta)}. Vazio = para de ler (e fecha a conexão)."""
+        """icones: {id: (caixa, Image pronta[, "slot"])}: "slot" lê as cargas/o tempo de um item (ler_slot), senão o
+        cooldown de uma magia (ler). Vazio = para de ler (e fecha a conexão)."""
         with self._trava:
             self._icones = dict(icones)
             if self._icones and self._thread is None:
@@ -304,11 +442,11 @@ class Leitor:
                 quando = time.monotonic()
                 im = foto(ws, fonte)
                 self.status = ''
-                for tid, (caixa, pronto) in icones.items():
+                for tid, (caixa, pronto, *tipo) in icones.items():
                     if caixa[2] > im.width or caixa[3] > im.height:
                         self._ao_ler(tid, 'nao_confere', None, quando)
                         continue
-                    situacao, segundos = ler(im.crop(tuple(caixa)), pronto)
+                    situacao, segundos = (ler_slot if tipo == ['slot'] else ler)(im.crop(tuple(caixa)), pronto)
                     self._ao_ler(tid, situacao, segundos, quando)
                 resto = (self._ritmo() if self._ritmo else INTERVALO) - (time.monotonic() - quando)
                 if resto > 0:

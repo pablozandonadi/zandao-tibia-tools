@@ -1939,9 +1939,10 @@ class API:
         except Exception:
             return []
 
-    def audio_obs_marcar(self, x, y, exato=False):
+    def audio_obs_marcar(self, x, y, exato=False, slot=False):
         """O ícone em volta do ponto clicado na última foto do OBS: caixa, foto do ícone e o número, se estiver em cooldown.
-        exato=True: (x, y) já é o canto do ícone (ajuste fino com as setas), sem procurar a moldura."""
+        exato=True: (x, y) já é o canto do ícone (ajuste fino com as setas), sem procurar a moldura.
+        slot=True: colar/anel no equipamento, encaixado pelo número de cargas ou de tempo embaixo do item."""
         if not _obs_liberado():
             return dict(SEM_OBS_ADMIN)
         im = getattr(self, "_obs_foto", None)
@@ -1951,12 +1952,18 @@ class API:
         if exato:
             x, y = max(0, min(im.width - lado, int(x))), max(0, min(im.height - lado, int(y)))
             caixa = (x, y, x + lado, y + lado)
+        elif slot:
+            caixa = leitor_obs.encaixar_slot(im, x, y)
+            if not caixa:
+                return {"ok": False, "erro": "Não achei o número embaixo do item aí. Clique no colar (ou anel) equipado, "
+                                             "com as cargas ou o tempo aparecendo embaixo dele."}
         else:
             caixa = leitor_obs.encaixar(im, x, y)
         if not caixa:
             return {"ok": False, "erro": "Não achei as bordas de um ícone aí. Clique no meio de um ícone da barra de magias (tamanho normal)."}
         icone = im.crop(caixa)
-        return {"ok": True, "caixa": list(caixa), "icone": leitor_obs.png_b64(icone), "numero": leitor_obs.ler_numero(icone)}
+        return {"ok": True, "caixa": list(caixa), "icone": leitor_obs.png_b64(icone), "numero": leitor_obs.ler_numero(icone),
+                "contagem": leitor_obs.ler_contagem(icone)}
 
     def audio_gravar_tecla(self):
         """Espera a próxima tecla apertada (até 8 s)."""

@@ -108,6 +108,106 @@ class SoAdmin(unittest.TestCase):
         self.assertEqual(self.api.audio_obs_marcar(10, 10)["erro"], "Pegue a imagem do OBS de novo.")
 
 
+class ItemNoSlot(unittest.TestCase):
+    """Cargas e tempo embaixo do colar/anel, lidos de fotos do OBS (slot de 32 px)."""
+    # tira com um slot de cada valor (16 do colar de cargas, 2 do anel de tempo, o colar "50" e o anel vazio)
+    ROTULOS = ['348', '339', '326', '321', '311', '310', '300', '298', '285', '277', '271', '265', '257', '244', '232',
+               '219', '56m', '51m', '50', None]
+
+    def slots(self):
+        tira = Image.open(os.path.join(AQUI, 'test_leitor_obs_slots.png'))
+        return [tira.crop((32 * i, 0, 32 * i + 32, 32)) for i in range(tira.width // 32)]
+
+    def test_le_cargas_e_minutos(self):
+        self.assertEqual([leitor_obs.ler_contagem(s) for s in self.slots()], self.ROTULOS)
+
+    def test_slot_vazio_nao_tem_numero(self):
+        self.assertFalse(leitor_obs.tem_texto_slot(self.slots()[-1]))
+
+    def test_situacao_do_slot(self):
+        s = self.slots()
+        colar, anel_vazio = s[0], s[-1]
+        self.assertEqual(leitor_obs.ler_slot(colar, colar), ('conta', '348'))
+        self.assertEqual(leitor_obs.ler_slot(anel_vazio, colar), ('vazio', None))   # o item sumiu
+        sem_numero = colar.copy()
+        sem_numero.paste((40, 40, 40), (0, 23, 32, 32))   # algo tapando o número, mas o colar continua lá
+        self.assertEqual(leitor_obs.ler_slot(sem_numero, colar), ('nao_confere', None))
+
+    def test_encaixa_o_slot_pelo_numero(self):
+        # esquerda: colar de cargas (357) e anel de tempo (57m); direita: colar "50" e anel vazio
+        equip = Image.open(os.path.join(AQUI, 'test_leitor_obs_equip.png'))
+        self.assertEqual(leitor_obs.encaixar_slot(equip, 29, 29), (13, 13, 45, 45))
+        self.assertEqual(leitor_obs.encaixar_slot(equip, 22, 35), (13, 13, 45, 45))      # clique fora do meio
+        self.assertEqual(leitor_obs.encaixar_slot(equip, 29, 101), (13, 85, 45, 117))
+        self.assertEqual(leitor_obs.ler_contagem(equip.crop((13, 85, 45, 117))), '57m')
+        self.assertEqual(leitor_obs.encaixar_slot(equip, 89, 29), (73, 13, 105, 45))
+        self.assertIsNone(leitor_obs.encaixar_slot(equip, 89, 101))                       # slot vazio
+
+
+class EstadoDoSlot(unittest.TestCase):
+    def estado(self, abaixo=20):
+        t = at.normalizar({'id': 'c', 'nome': 'Colar', 'gatilho': 'slot', 'alerta': True, 'barra': True,
+                           'antes': 5, 'obs': {'caixa': [0, 0, 32, 32], 'icone': 'x', 'abaixo': abaixo}})
+        self.assertEqual(t['gatilho'], 'slot')
+        return at.EstadoSlot(t)
+
+    def test_avisa_ao_chegar_no_limite_uma_vez(self):
+        e = self.estado(abaixo=20)
+        self.assertTrue(e.leitura(0, 'conta', '25'))     # o item apareceu
+        self.assertFalse(e.tick(0))
+        e.leitura(1, 'conta', '20')
+        self.assertTrue(e.tick(1))                       # toca o aviso de "acabando"
+        self.assertEqual(at.texto_alerta(e.cfg), 'Colar: 20 cargas')
+        e.leitura(2, 'conta', '19')
+        self.assertFalse(e.tick(2))                      # só uma vez por item
+        self.assertEqual(e.conta, '19')
+
+    def test_minutos(self):
+        e = self.estado(abaixo=5)
+        e.leitura(0, 'conta', '6m')
+        e.leitura(60, 'conta', '5m')
+        self.assertTrue(e.tick(60))
+        self.assertEqual(at.texto_alerta(e.cfg), 'Colar: 5 min')
+
+    def test_acaba_quando_o_item_some(self):
+        e = self.estado(abaixo=0)
+        e.leitura(0, 'conta', '3')
+        e.leitura(1, 'vazio')
+        self.assertFalse(e.rodando)                      # uma foto só não basta
+        e.leitura(2, 'vazio')
+        self.assertTrue(e.tick(2.01))                    # toca o som de "acabou"
+        self.assertEqual(at.texto_alerta(e.cfg, finalizado=True), 'Colar acabou!')
+        self.assertFalse(e.rodando)
+        e.leitura(3, 'vazio')
+        self.assertFalse(e.tick(3))                      # não repete com o slot ainda vazio
+        self.assertTrue(e.leitura(60, 'conta', '50'))    # colar novo: tira o aviso da tela e volta a vigiar
+
+    def test_cursor_tapando_o_numero_nao_acaba(self):
+        e = self.estado(abaixo=0)
+        e.leitura(0, 'conta', '300')
+        for i in range(5):
+            e.leitura(1 + i, 'nao_confere')
+        self.assertFalse(e.tick(6))
+        e.leitura(7, 'conta', '299')
+        for i in range(6):
+            e.leitura(8 + i, 'nao_confere')              # sem número por 6 fotos seguidas: descarregou
+        self.assertTrue(e.tick(14))
+
+    def test_zero_conta_como_acabou_e_sem_obs_nao(self):
+        e = self.estado(abaixo=0)
+        e.leitura(0, 'conta', '2')
+        for i in range(4):
+            e.leitura(1 + i, 'sem_obs')
+        self.assertFalse(e.tick(5))
+        e.leitura(6, 'conta', '0')
+        e.leitura(7, 'conta', '0')
+        self.assertTrue(e.tick(7))
+
+    def test_sem_barra_e_sem_avisar_antes(self):
+        e = self.estado()
+        self.assertEqual((e.cfg['barra'], e.cfg['antes']), (False, 0))
+
+
 def timer_obs(**extra):
     return at.normalizar({'id': 'ue', 'nome': 'UE', 'gatilho': 'obs',
                           'obs': {'caixa': [660, 1218, 692, 1250], 'icone': 'iVBOR', 'minimo': 3}, **extra})
@@ -117,12 +217,12 @@ class ContagemPeloNumero(unittest.TestCase):
     def test_normalizar_guarda_gatilho_e_icone(self):
         t = timer_obs()
         self.assertEqual(t['gatilho'], 'obs')
-        self.assertEqual(t['obs'], {'caixa': [660, 1218, 692, 1250], 'icone': 'iVBOR', 'minimo': 3.0})
+        self.assertEqual(t['obs'], {'caixa': [660, 1218, 692, 1250], 'icone': 'iVBOR', 'minimo': 3.0, 'abaixo': 0})
         antigo = at.normalizar({'nome': 'Poção'})   # timers de antes continuam de tecla
         self.assertEqual(antigo['gatilho'], 'tecla')
-        self.assertEqual(antigo['obs'], {'caixa': [], 'icone': '', 'minimo': 3.0})
+        self.assertEqual(antigo['obs'], {'caixa': [], 'icone': '', 'minimo': 3.0, 'abaixo': 0})
         torto = at.normalizar({'gatilho': 'obs', 'obs': {'caixa': [0, 0, 32, 20], 'icone': 'x', 'minimo': 0}})
-        self.assertEqual(torto['obs'], {'caixa': [], 'icone': '', 'minimo': 1.0})
+        self.assertEqual(torto['obs'], {'caixa': [], 'icone': '', 'minimo': 1.0, 'abaixo': 0})
 
     def test_volta_comeca_no_numero_e_ignora_cooldown_de_grupo(self):
         e = at.EstadoObs(timer_obs())
@@ -225,6 +325,13 @@ class MotorComObs(unittest.TestCase):
         self.assertNotIsInstance(m.estados['p'], at.EstadoObs)
         self.assertEqual(list(m._icones_obs()), ['ue'])
         self.assertEqual(self.motor([ue], ligado=False)._icones_obs(), {})
+
+    def test_slot_vai_para_o_leitor_como_slot(self):
+        colar = at.normalizar({'id': 'c', 'nome': 'Colar', 'gatilho': 'slot', 'personagem': 'Zandao',
+                               'obs': {'caixa': [0, 0, 32, 32], 'icone': leitor_obs.png_b64(icones()[6])}})
+        m = self.motor([colar])
+        self.assertIsInstance(m.estados['c'], at.EstadoSlot)
+        self.assertEqual(m._icones_obs()['c'][2], 'slot')
 
     def test_sem_admin_nao_olha_o_obs(self):
         ue = timer_obs(personagem='Zandao')

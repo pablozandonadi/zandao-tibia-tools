@@ -118,7 +118,8 @@ def normalizar(t):
         "piscar_apos_finalizar": bool(t.get("piscar_apos_finalizar", False)),
         "piscar": _piscar(t.get("piscar")),                       # alerta pisca nos últimos N segundos (0 = não)
         "personagem": str(t.get("personagem") or "").strip()[:40],   # só dispara quando este personagem está em uso ("" = antigo, sem vínculo: parado)
-        "gatilho": "obs" if t.get("gatilho") == "obs" else "tecla",   # "obs": quem conta é o número no ícone (leitor_obs)
+        # "obs": quem conta é o número no ícone da magia; "slot": as cargas/o tempo embaixo do colar ou anel (leitor_obs)
+        "gatilho": t.get("gatilho") if t.get("gatilho") in ("obs", "slot") else "tecla",
         "obs": _obs(t.get("obs")),
     }
 
@@ -138,8 +139,13 @@ def _obs(v):
         minimo = float(v.get("minimo", 3))
     except (TypeError, ValueError):
         minimo = 3.0
+    try:
+        abaixo = int(v.get("abaixo") or 0)
+    except (TypeError, ValueError):
+        abaixo = 0
     return {"caixa": caixa, "icone": icone if caixa and len(icone) <= 60000 else "",
-            "minimo": round(max(1.0, min(60.0, minimo)), 1)}
+            "minimo": round(max(1.0, min(60.0, minimo)), 1),
+            "abaixo": max(0, min(9999, abaixo))}   # item no slot: avisa quando o número chega a este valor (0 = só no fim)
 
 
 def cor_alerta(t, fracao):
@@ -174,6 +180,8 @@ def texto_piscando(t):
         return t["mensagem"]
     if min(t["antes"], t["duracao"]):
         return texto_alerta(t)
+    if t.get("gatilho") == "slot":
+        return texto_alerta(t)
     return f"{t['nome']} quase pronta!" if t.get("gatilho") == "obs" else f"{t['nome']} acabando!"
 
 
@@ -192,6 +200,8 @@ def _cor(c):
 def texto_alerta(t, finalizado=False):
     if t["mensagem"]:
         return t["mensagem"]
+    if t.get("gatilho") == "slot":   # item no slot: "acabando" quando chega ao limite, "acabou" quando some
+        return f"{t['nome']}: {t['_resta']}" if t.get("_resta") and not finalizado else f"{t['nome']} acabou!"
     antes = 0 if finalizado else min(t["antes"], t["duracao"])
     if t.get("gatilho") == "obs":   # cooldown de magia: o aviso é que ela ficou (ou vai ficar) pronta
         return f"{t['nome']} pronta em {antes:g}s" if antes else f"{t['nome']} pronta!"
@@ -319,6 +329,67 @@ class EstadoObs(EstadoTimer):
         self._faixa = (novo_de, novo_ate)
         self.fim = (novo_de + novo_ate) / 2
         return False
+
+
+def texto_resta(texto):
+    """"5" -> "5 cargas"; "3m" -> "3 min"."""
+    if texto.endswith("m"):
+        return f"{texto[:-1]} min"
+    return f"{texto} carga" if texto == "1" else f"{texto} cargas"
+
+
+class EstadoSlot(EstadoObs):
+    """Timer "Item no slot": lê as cargas ("348") ou o tempo ("56m") embaixo do colar ou do anel (leitor_obs.ler_slot).
+    Avisa uma vez quando o número chega a cfg["obs"]["abaixo"] e de novo quando o item acaba: some do slot (cargas)
+    ou descarrega (tempo) e o número desaparece. Volta a vigiar quando um item com número aparece no slot."""
+    FALTAS = 6     # pontos seguidos sem o item para dizer que acabou: "vazio" vale 3, o mesmo item sem número vale 1
+                   # (2 fotos com outra coisa no slot, ou 6 fotos sem o número: um cursor passando por cima não basta)
+
+    def __init__(self, cfg):
+        super().__init__(cfg)
+        self.cfg["antes"], self.cfg["barra"] = 0, False   # não conta tempo: sem "avisar antes" em segundos e sem barra
+        self.conta = ""         # último número lido ("348", "56m")
+        self._tem = False       # o item está no slot (o número apareceu)
+        self._faltas = 0
+        self._avisou = False    # já avisou "acabando" com este item
+        self._avisar = False    # o motor toca o aviso de "acabando" no próximo passo
+
+    def usar_cfg(self, cfg):
+        super().usar_cfg(cfg)
+        self.cfg["antes"], self.cfg["barra"] = 0, False
+
+    def leitura(self, agora, situacao, texto=None):
+        """Uma leitura do slot. Devolve True quando o item (re)apareceu, para tirar o aviso de "acabou" da tela."""
+        self.visto = situacao
+        valor = int(texto.rstrip("m")) if texto else None
+        if situacao == "conta" and valor != 0:
+            self._faltas = 0
+            apareceu = not self._tem
+            self._tem = True
+            if texto:
+                self.conta = texto
+                limite = self.cfg["obs"].get("abaixo", 0)
+                if limite and valor <= limite and not self._avisou:
+                    self._avisou = self._avisar = True
+                    self.cfg["_resta"] = texto_resta(texto)
+                elif valor > limite:
+                    self._avisou = False   # outro item (ou mais cargas): pode avisar de novo
+            return apareceu
+        if not self._tem or situacao == "sem_obs":
+            return False
+        # sem o número: outra coisa no lugar (ou "0") vale 3; o mesmo item sem número (cursor em cima?) vale 1
+        self._faltas += 3 if situacao in ("vazio", "conta") else 1
+        if self._faltas >= self.FALTAS:
+            self._tem, self._avisou, self._faltas = False, False, 0
+            self.conta, self.cfg["_resta"] = "", ""
+            self.fim, self.tocou = agora, False   # o motor toca o som e mostra "acabou" no próximo passo
+        return False
+
+    def tick(self, agora):
+        if self._avisar:
+            self._avisar = False
+            return True
+        return super().tick(agora)
 
 
 # ---------------------------------------------------------------------------
@@ -557,12 +628,13 @@ class Motor:
         novos = {}
         for t in ativos(self.cfg["timers"], self.personagem):
             antigo = self.estados.get(t["id"])
-            if t["gatilho"] == "obs":
-                if isinstance(antigo, EstadoObs):
+            if t["gatilho"] in ("obs", "slot"):
+                classe = EstadoSlot if t["gatilho"] == "slot" else EstadoObs
+                if type(antigo) is classe:
                     antigo.usar_cfg(t)
                     novos[t["id"]] = antigo
                 else:
-                    novos[t["id"]] = EstadoObs(t)
+                    novos[t["id"]] = classe(t)
             elif antigo and not isinstance(antigo, EstadoObs) and antigo.cfg["duracao"] == t["duracao"] and antigo.cfg["modo"] == t["modo"]:
                 antigo.cfg = t
                 novos[t["id"]] = antigo
@@ -607,7 +679,7 @@ class Motor:
                         fotos[obs["icone"]] = leitor_obs.de_b64(obs["icone"])
                     except Exception:
                         continue
-                icones[tid] = (tuple(obs["caixa"]), fotos[obs["icone"]])
+                icones[tid] = (tuple(obs["caixa"]), fotos[obs["icone"]], "slot" if isinstance(e, EstadoSlot) else "magia")
         return icones
 
     # Pausa entre fotos do OBS: perto de um aviso, uma foto atrás da outra (o fim fica mais certo e o ícone limpo
@@ -768,7 +840,8 @@ class Motor:
             obs = any(isinstance(e, EstadoObs) for e in self.estados.values())
             return {"ligado": self.cfg["ligado"],
                     "timers": {tid: {"restante": e.restante(agora), "duracao": e.cfg["duracao"],
-                                     **({"obs": e.visto} if isinstance(e, EstadoObs) else {})}
+                                     **({"obs": e.visto} if isinstance(e, EstadoObs) else {}),
+                                     **({"conta": e.conta} if isinstance(e, EstadoSlot) else {})}
                                for tid, e in self.estados.items()},
                     "obs": self._leitor.status if obs and getattr(self, "_leitor", None) else ""}
 

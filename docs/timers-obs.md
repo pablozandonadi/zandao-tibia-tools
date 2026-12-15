@@ -53,3 +53,20 @@ O Mirror é uma janela por cima do Tibia: a Captura de jogo do OBS não pega ela
 ## Só para o administrador
 
 "Ler do OBS" só aparece para quem ativou o código de administrador em Configurações (o mesmo que abre o menu Admin: `recursos-dono.json` com `admin_ia: true`). Sem ele: o botão não aparece no formulário, `audio_obs_foto`/`audio_obs_marcar` recusam e o motor não olha o OBS (`Motor(obs_liberado=...)`).
+
+## Item no slot (colar, anel)
+
+Tipo `gatilho: "slot"` (também só para o administrador). Lê o número embaixo do item no equipamento:
+cargas (`"348"`, o colar some quando acabam) ou tempo (`"56m"`, o item descarrega quando acaba).
+
+- **Leitura** (`leitor_obs.ler_contagem`): fonte própria do slot (`GLIFOS_SLOT`, dígitos 0–9 e "m"), pixels
+  cinza-claros (o desenho do item tem cor), linhas `SLOT_TOPO`..+7, alinhado à direita (`SLOT_DIREITA`).
+  Lê da direita para a esquerda; cada dígito pode terminar até 5 colunas antes do anterior (o "1" é estreito
+  e fica no meio do espaço de um dígito). Conferido em 660 fotos do colar e do anel, sem erro.
+- **Escolha** (`encaixar_slot`): o quadrado é alinhado pelo número (sempre na mesma linha e coluna do slot).
+- **Situação** (`ler_slot`): `conta` (com o número), `vazio` (sem número e com outra coisa no lugar do item) ou
+  `nao_confere` (sem número e com o mesmo item: cursor em cima, ou um item pequeno como o anel que sumiu).
+- **Estado** (`audio_timers.EstadoSlot`): avisa uma vez quando o número chega a `obs.abaixo` ("Colar: 20 cargas",
+  "Anel: 5 min") e de novo quando o item acaba ("Colar acabou!"): 2 fotos `vazio`, 6 `nao_confere` ou o número 0.
+  Volta a vigiar quando um item com número aparece no slot. Sem barra e sem "avisar antes" em segundos.
+- Formatos ainda não vistos (horas, segundos): o número não é lido, mas `tem_texto_slot` evita dizer que acabou.
