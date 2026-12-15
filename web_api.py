@@ -80,6 +80,14 @@ def _recurso_dono(nome):
     return isinstance(data, dict) and data.get(nome) is True
 
 
+def _obs_liberado():
+    """Timers "Ler do OBS": só para quem ativou o código de administrador (o mesmo que abre o menu Admin)."""
+    return _recurso_dono('admin_ia')
+
+
+SEM_OBS_ADMIN = {"ok": False, "erro": "Ler do OBS é só para o administrador."}
+
+
 IMBUEMENTS_PATH = os.path.join(install_dir(), "data", "imbuements.json")
 DADOS_PATH = os.path.join(BASE_DIR, "dados_embuimentos.json")
 
@@ -1873,7 +1881,7 @@ class API:
         with PERSONAGEM_LOCK:
             if self._audio is None:
                 self._audio = audio_timers.Motor(ao_mudar=lambda est: self._emit("audioEstado", est),
-                                                 personagem=personagens.carregar()["atual"])
+                                                 personagem=personagens.carregar()["atual"], obs_liberado=_obs_liberado)
             return self.audio_carregar()
 
     def _timers_do_personagem(self, d):
@@ -1889,7 +1897,7 @@ class API:
     def audio_carregar(self):
         m = self._audio
         cfg = m.cfg if m else audio_timers.carregar()
-        return {"cfg": cfg, "sons": audio_timers.lista_sons(),
+        return {"cfg": cfg, "sons": audio_timers.lista_sons(), "obs_liberado": _obs_liberado(),
                 "estado": m.estado() if m else {"ligado": cfg["ligado"], "timers": {}},
                 "teclas": {t["id"]: audio_timers.texto_da_tecla(t["tecla"]) for t in cfg["timers"]}}
 
@@ -1908,6 +1916,8 @@ class API:
 
     def audio_obs_foto(self):
         """Foto atual do Tibia pelo OBS (Captura de jogo), para escolher o ícone de um timer "Ler do OBS"."""
+        if not _obs_liberado():
+            return dict(SEM_OBS_ADMIN)
         try:
             im, fonte = leitor_obs.foto_agora()
         except leitor_obs.ErroObs as e:
@@ -1917,12 +1927,23 @@ class API:
         self._obs_foto = im
         buf = io.BytesIO()
         im.save(buf, "JPEG", quality=90)
-        return {"ok": True, "fonte": fonte, "largura": im.width, "altura": im.height,
+        return {"ok": True, "fonte": fonte, "largura": im.width, "altura": im.height, "mirrors": self._obs_mirrors(im),
                 "imagem": "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()}
+
+    def _obs_mirrors(self, im):
+        """Mirrors do perfil ativo do personagem em uso, em pixels da foto (só leitura do mirrors.json)."""
+        try:
+            store = self._mirror.store if self._mirror is not None else mirror_core.MirrorStore()
+            perfil = store.estado(personagens.carregar().get("atual", "")).get("perfil") or {}
+            return leitor_obs.mirrors_na_foto(perfil.get("recortes"), im.width, im.height)
+        except Exception:
+            return []
 
     def audio_obs_marcar(self, x, y, exato=False):
         """O ícone em volta do ponto clicado na última foto do OBS: caixa, foto do ícone e o número, se estiver em cooldown.
         exato=True: (x, y) já é o canto do ícone (ajuste fino com as setas), sem procurar a moldura."""
+        if not _obs_liberado():
+            return dict(SEM_OBS_ADMIN)
         im = getattr(self, "_obs_foto", None)
         if im is None:
             return {"ok": False, "erro": "Pegue a imagem do OBS de novo."}

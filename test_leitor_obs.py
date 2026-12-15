@@ -63,6 +63,51 @@ class EncaixarClique(unittest.TestCase):
                     self.assertEqual(leitor_obs.encaixar(barra, x0 + dx, y0 + dy), (x0, y0, x0 + 32, y0 + 32))
 
 
+class MirrorNaFoto(unittest.TestCase):
+    # Mirror "UE" do usuário: copia o ícone da barra (660, 1212) e mostra 1,5x maior em cima do personagem
+    UE = {'nome': 'UE', 'origem': {'x': 660, 'y': 1212, 'w': 32, 'h': 32}, 'destino': {'x': 1025, 'y': 269},
+          'escala': 1.5, 'visivel': True, 'contexto': {'w': 2560, 'h': 1369, 'dpi': 96}}
+
+    def test_clique_no_mirror_vai_para_o_icone_original(self):
+        m, = leitor_obs.mirrors_na_foto([self.UE], 2560, 1369)
+        self.assertEqual((m['x0'], m['y0'], m['x1'], m['y1']), (1025, 269, 1073, 317))
+        self.assertEqual((m['cx'], m['cy']), (676, 1228))
+        # o recorte do Mirror começa 6 px acima do ícone; o encaixe acha o ícone certo a partir do centro dele
+        barra = Image.open(os.path.join(AQUI, 'test_leitor_obs_barra.png'))   # pedaço da barra a partir de (590, 1080)
+        self.assertEqual(leitor_obs.encaixar(barra, m['cx'] - 590, m['cy'] - 1080), (70, 138, 102, 170))
+
+    def test_mirror_escondido_ou_quebrado_fica_de_fora(self):
+        escondido = {**self.UE, 'visivel': False}
+        self.assertEqual(leitor_obs.mirrors_na_foto([escondido, {'nome': 'x'}, None], 2560, 1369), [])
+
+    def test_foto_de_outro_tamanho(self):
+        m, = leitor_obs.mirrors_na_foto([self.UE], 1280, 684.5)
+        self.assertEqual((m['x0'], m['cx'], m['cy']), (512, 338, 614))
+
+
+class SoAdmin(unittest.TestCase):
+    """A API não tira foto do OBS nem marca ícone sem o código de administrador."""
+    def setUp(self):
+        import web_api
+        self.web_api = web_api
+        self.api = web_api.API.__new__(web_api.API)
+        self.antes = web_api._recurso_dono
+
+    def tearDown(self):
+        self.web_api._recurso_dono = self.antes
+
+    def test_sem_admin_recusa(self):
+        self.web_api._recurso_dono = lambda nome: False
+        self.assertFalse(self.web_api._obs_liberado())
+        self.assertEqual(self.api.audio_obs_foto(), {"ok": False, "erro": "Ler do OBS é só para o administrador."})
+        self.assertFalse(self.api.audio_obs_marcar(10, 10)["ok"])
+
+    def test_com_admin_libera(self):
+        self.web_api._recurso_dono = lambda nome: nome == 'admin_ia'
+        self.assertTrue(self.web_api._obs_liberado())
+        self.assertEqual(self.api.audio_obs_marcar(10, 10)["erro"], "Pegue a imagem do OBS de novo.")
+
+
 def timer_obs(**extra):
     return at.normalizar({'id': 'ue', 'nome': 'UE', 'gatilho': 'obs',
                           'obs': {'caixa': [660, 1218, 692, 1250], 'icone': 'iVBOR', 'minimo': 3}, **extra})
@@ -180,6 +225,15 @@ class MotorComObs(unittest.TestCase):
         self.assertNotIsInstance(m.estados['p'], at.EstadoObs)
         self.assertEqual(list(m._icones_obs()), ['ue'])
         self.assertEqual(self.motor([ue], ligado=False)._icones_obs(), {})
+
+    def test_sem_admin_nao_olha_o_obs(self):
+        ue = timer_obs(personagem='Zandao')
+        ue['obs']['icone'] = leitor_obs.png_b64(icones()[6])
+        m = self.motor([ue])
+        m._obs_liberado = lambda: False
+        self.assertEqual(m._icones_obs(), {})
+        m._obs_liberado = lambda: True
+        self.assertEqual(list(m._icones_obs()), ['ue'])
 
     def test_le_mais_rapido_perto_do_fim(self):
         m = self.motor([timer_obs(personagem='Zandao', antes=3)])

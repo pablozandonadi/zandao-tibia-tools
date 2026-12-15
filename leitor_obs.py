@@ -166,6 +166,29 @@ def encaixar(imagem, x, y, tamanho=TAMANHO):
     return melhor[1]
 
 
+def mirrors_na_foto(recortes, largura, altura):
+    """Onde os Mirrors aparecem na foto do OBS. O Mirror é uma janela por cima do Tibia: a Captura de jogo do OBS
+    não pega ela, só o ícone original. Para cada Mirror visível: nome, retângulo da cópia (x0, y0, x1, y1) e o centro
+    do original, tudo em pixels da foto (o Mirror guarda em pixels da janela do Tibia, em 'contexto')."""
+    achados = []
+    for r in recortes or []:
+        try:
+            if not r.get('visivel', True):
+                continue
+            o, d, ctx = r['origem'], r['destino'], r.get('contexto') or {}
+            sx = largura / ctx['w'] if ctx.get('w') else 1.0
+            sy = altura / ctx['h'] if ctx.get('h') else 1.0
+            escala = float(r.get('escala') or 1)
+            x0, y0 = d['x'] * sx, d['y'] * sy
+            achados.append({'nome': str(r.get('nome') or 'Mirror'),
+                            'x0': round(x0), 'y0': round(y0),
+                            'x1': round(x0 + o['w'] * escala * sx), 'y1': round(y0 + o['h'] * escala * sy),
+                            'cx': round((o['x'] + o['w'] / 2) * sx), 'cy': round((o['y'] + o['h'] / 2) * sy)})
+        except (AttributeError, KeyError, TypeError, ValueError, ZeroDivisionError):
+            continue
+    return achados
+
+
 def png_b64(imagem):
     buf = io.BytesIO()
     imagem.save(buf, 'PNG')

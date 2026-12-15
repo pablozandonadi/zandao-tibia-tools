@@ -3330,7 +3330,7 @@ function renderAudio() {
     <select id="au-copiar-de" style="width:auto;min-width:160px">${donos.map((p) => `<option value="${esc(p)}">${esc(p)} (${doPers(c.timers, p).length})</option>`).join('')}</select><button class="btn btn-sm" id="au-copiar">Copiar</button></div>` : '';
   const avisoObs = meus.some((t) => t.gatilho === 'obs') ? '<div class="card calmo au-obs-aviso" id="au-obs-aviso" style="display:none"></div>' : '';
   $('au-lista').innerHTML = htmlDonoDaLista(c.timers, MEUS.atual, 'os timers') + copiar + avisoObs + (meus.length ? meus.map((t) => `<div class="card calmo au-item ${t.ativo ? '' : 'inativo'}" data-au="${t.id}">
-      <div><div class="au-nome">${esc(t.nome)}</div><div class="au-info">${t.gatilho === 'obs' ? `👁 Lê do OBS${t.obs && t.obs.icone ? '' : ' (falta escolher o ícone)'}` : `${esc(MODOS_AU.find((m) => m[0] === t.modo)[1])} · ${fmtDurMs(t.duracao)}`}${t.antes ? ` · avisa ${fmtDurMs(t.antes)} antes` : ''} · ${t.sem_som ? '🔇 Sem som' : `🔊 ${esc(nomeSom(t.som))} ${t.volume}%`}${t.alerta ? ' · 📢 alerta' : ''}${t.barra ? ' · ▬ barra' : ''}</div></div>
+      <div><div class="au-nome">${esc(t.nome)}</div><div class="au-info">${t.gatilho === 'obs' ? `👁 Lê do OBS${!AU.obs_liberado ? ' (só administrador: parado)' : t.obs && t.obs.icone ? '' : ' (falta escolher o ícone)'}` : `${esc(MODOS_AU.find((m) => m[0] === t.modo)[1])} · ${fmtDurMs(t.duracao)}`}${t.antes ? ` · avisa ${fmtDurMs(t.antes)} antes` : ''} · ${t.sem_som ? '🔇 Sem som' : `🔊 ${esc(nomeSom(t.som))} ${t.volume}%`}${t.alerta ? ' · 📢 alerta' : ''}${t.barra ? ' · ▬ barra' : ''}</div></div>
       ${t.gatilho === 'obs' ? `<span class="au-tecla au-tecla-obs" title="Ícone lido na imagem do OBS">${t.obs && t.obs.icone ? `<img src="data:image/png;base64,${t.obs.icone}" alt="">` : '👁'}</span>` : `<span class="au-tecla" title="Tecla que começa o timer">${esc(AU.teclas[t.id] || '—')}</span>`}
       <div class="au-tempo"><span class="barra-el"><i style="width:0%"></i></span><b>${t.gatilho === 'obs' ? '—' : fmtDur(t.duracao)}</b></div>
       <div class="au-acoes"><label class="check" title="Ativo"><input type="checkbox" data-au-ativo="${t.id}" ${t.ativo ? 'checked' : ''}></label>
@@ -3384,6 +3384,7 @@ async function abrirFormAudio(id) {
   const base = id ? AU.cfg.timers.find((t) => t.id === id) : null;
   auEditando = JSON.parse(JSON.stringify(base || { id: '', nome: '', tecla: { vk: 0, nome: '' }, duracao: 60, modo: 'reinicia', antes: 0, som: 'padrao:Potion.mp3', volume: 100, ativo: true, alerta: false, barra: false, cor: 'amarelo', mensagem: '', fonte: 34, visual: {estilo: 'simples', familia: 'Segoe UI', intensidade: 22, glow: false, sombra: false, borda: false}, fixo: false, piscar: 0, piscar_apos_finalizar: false, gatilho: 'tecla', obs: { caixa: [], icone: '', minimo: 3 } }));
   auEditando.gatilho ||= 'tecla';
+  if (auEditando.gatilho === 'obs' && !AU.obs_liberado) auEditando.gatilho = 'tecla';   // "Ler do OBS" é só do administrador
   auEditando.obs ||= { caixa: [], icone: '', minimo: 3 };
   auEditando.pos_alerta ||= {...AU.cfg.alerta};
   auEditando.cfg_barra ||= {...AU.cfg.barra};
@@ -3401,7 +3402,7 @@ function desenharFormAudio() {
     <h2 class="sub">${t.id ? 'Editar timer' : 'Novo timer'}</h2>
     <div>
     <label class="campo-label">Como o timer começa</label>
-    <div class="au-modos au-gatilhos">${GATILHOS_AU.map(([k, nm, d]) => `<div class="au-modo ${t.gatilho === k ? 'on' : ''}" data-auf-gatilho="${k}"><b>${nm}</b>${infoAudio(d)}</div>`).join('')}</div>
+    <div class="au-modos au-gatilhos">${GATILHOS_AU.filter(([k]) => k !== 'obs' || AU.obs_liberado).map(([k, nm, d]) => `<div class="au-modo ${t.gatilho === k ? 'on' : ''}" data-auf-gatilho="${k}"><b>${nm}</b>${infoAudio(d)}</div>`).join('')}</div>
     <div class="campos" style="margin-top:12px">
       <div><label class="campo-label" for="auf-nome">Nome</label><input type="text" id="auf-nome" value="${esc(t.nome)}" placeholder="${obs ? 'Ex.: UE' : 'Nome do timer'}"></div>
       <div ${obs ? 'style="display:none"' : ''}><label class="campo-label">Tecla</label><div class="linha-pasta" style="margin:0">
@@ -3546,7 +3547,7 @@ async function escolherIconeObs(t) {
     document.body.append(fundo);
   }
   const ZOOM = 4, LW = 160, LH = 80;   // a lupa mostra 160x80 px da imagem, 4x maior
-  let lupa = null, escolhido = null;
+  let lupa = null, escolhido = null, mirrors = [];
   const passo = (txt) => { $('obs-passo').textContent = txt; };
   const fechar = () => { fundo.style.display = 'none'; };
   const desenharLupa = () => {
@@ -3569,15 +3570,20 @@ async function escolherIconeObs(t) {
     const r = await api.audio_obs_foto();
     if (!r.ok) { passo('⚠ ' + r.erro); return; }
     $('obs-foto').src = r.imagem;
-    passo('1) Clique perto do ícone da magia (com ela pronta, sem cooldown).');
+    mirrors = r.mirrors || [];
+    passo('1) Clique perto do ícone da magia na barra de magias do Tibia (com ela pronta, sem cooldown).');
   };
   $('obs-foto').onclick = (e) => {
     const img = e.currentTarget;
-    const x = e.offsetX * img.naturalWidth / img.clientWidth, y = e.offsetY * img.naturalHeight / img.clientHeight;
+    let x = e.offsetX * img.naturalWidth / img.clientWidth, y = e.offsetY * img.naturalHeight / img.clientHeight;
+    // o Mirror é uma janela por cima do Tibia e não sai na imagem do OBS: leva a lupa para o ícone original dele
+    const m = mirrors.find((k) => x >= k.x0 && x < k.x1 && y >= k.y0 && y < k.y1);
+    if (m) { x = m.cx; y = m.cy; }
     lupa = { x: Math.round(Math.max(0, Math.min(img.naturalWidth - LW, x - LW / 2))), y: Math.round(Math.max(0, Math.min(img.naturalHeight - LH, y - LH / 2))) };
     escolhido = null; $('obs-usar').disabled = true;
     desenharLupa();
-    passo('2) Agora clique em cima do ícone, na lupa.');
+    passo(m ? `Aí fica o Mirror “${m.nome}”, que não aparece na imagem do OBS. A lupa foi para o ícone original dele, na barra de magias: clique nele.`
+            : '2) Agora clique em cima do ícone, na lupa.');
   };
   const marcar = async (x, y, exato) => {
     const r = await api.audio_obs_marcar(Math.round(x), Math.round(y), !!exato);

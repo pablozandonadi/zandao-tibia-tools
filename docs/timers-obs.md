@@ -45,3 +45,11 @@ A captura normal da tela não serve: o Tibia usa WDA_MONITOR e fica preto (ver d
 `test_leitor_obs.py` usa recortes reais (`test_leitor_obs_icones.png`, `test_leitor_obs_barra.png`). Conferido também
 com 3 gravações (3.100 fotos, knight e sorcerer, com beam) e com leituras ao vivo de caças em 15/12/2026 (fim real
 medido pela foto do último décimo e a primeira foto limpa).
+
+## Mirror na hora de escolher o ícone
+
+O Mirror é uma janela por cima do Tibia: a Captura de jogo do OBS não pega ela. Quem clica onde o Mirror mostra a magia (em cima do personagem) acertaria o mapa. A foto vem com os Mirrors do perfil ativo (`leitor_obs.mirrors_na_foto`, só leitura do `mirrors.json`) e um clique dentro de um deles leva a lupa para o ícone original, na barra de magias.
+
+## Só para o administrador
+
+"Ler do OBS" só aparece para quem ativou o código de administrador em Configurações (o mesmo que abre o menu Admin: `recursos-dono.json` com `admin_ia: true`). Sem ele: o botão não aparece no formulário, `audio_obs_foto`/`audio_obs_marcar` recusam e o motor não olha o OBS (`Motor(obs_liberado=...)`).

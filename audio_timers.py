@@ -522,8 +522,9 @@ class Tocador:
 class Motor:
     INTERVALO = .015
 
-    def __init__(self, ao_mudar=None, personagem=""):
+    def __init__(self, ao_mudar=None, personagem="", obs_liberado=None):
         self.cfg = carregar()
+        self._obs_liberado = obs_liberado   # "Ler do OBS" só para o administrador: sem liberação, o leitor não olha o OBS
         self.personagem = personagem or ""   # personagem em uso: só os timers dele rodam
         self.estados = {}
         self._apertadas = set()
@@ -594,7 +595,8 @@ class Motor:
     def _icones_obs(self):
         """Ícones que o leitor do OBS deve olhar: os timers "Ler do OBS" ativos, com ícone marcado, e o motor ligado."""
         icones = {}
-        if not self.cfg["ligado"]:
+        liberado = getattr(self, "_obs_liberado", None)
+        if not self.cfg["ligado"] or (liberado is not None and not liberado()):
             return icones
         fotos = self.__dict__.setdefault("_fotos_prontas", {})
         for tid, e in self.estados.items():
