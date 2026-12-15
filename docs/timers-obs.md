@@ -64,6 +64,9 @@ cargas (`"348"`, o colar some quando acabam) ou tempo (`"56m"`, o item descarreg
   Lê da direita para a esquerda; cada dígito pode terminar até 5 colunas antes do anterior (o "1" é estreito
   e fica no meio do espaço de um dígito). Conferido em 660 fotos do colar e do anel, sem erro.
 - **Escolha** (`encaixar_slot`): o quadrado é alinhado pelo número (sempre na mesma linha e coluna do slot).
+  A altura certa vem do contorno preto do número (`_contorno_slot`): logo acima e logo abaixo de cada dígito
+  não tem nada claro. Assim o desenho do item pode encostar no número (caveira branca, pingente do Garlic
+  Necklace entre o "1" e o "2", pedra clara ao lado) sem atrapalhar.
 - **Situação** (`ler_slot`): `conta` (com o número), `vazio` (sem número e sem o item) ou `nao_confere` (sem número
   e com o mesmo item: cursor em cima). O slot vazio é reconhecido pelos pixels "vivos" (com cor ou claros) do
   desenho: com item, 60–115; vazio, 0 (só o fundo e a silhueta apagada). Outra coisa no lugar (mais de 15% do

@@ -147,7 +147,7 @@ class ItemNoSlot(unittest.TestCase):
         self.assertEqual(leitor_obs.ler_slot(anel_a, anel_b), ('nao_confere', None))
 
     def test_encaixa_o_slot_pelo_numero(self):
-        # esquerda: colar de cargas (357) e anel de tempo (57m); direita: colar "50" e anel vazio
+        # esquerda: colar de cargas (357) e anel de tempo (57m); depois: colar "50" e anel vazio, caveira (5), Garlic Necklace (127)
         equip = Image.open(os.path.join(AQUI, 'test_leitor_obs_equip.png'))
         self.assertEqual(leitor_obs.encaixar_slot(equip, 29, 29), (13, 13, 45, 45))
         self.assertEqual(leitor_obs.encaixar_slot(equip, 22, 35), (13, 13, 45, 45))      # clique fora do meio
@@ -155,6 +155,24 @@ class ItemNoSlot(unittest.TestCase):
         self.assertEqual(leitor_obs.ler_contagem(equip.crop((13, 85, 45, 117))), '57m')
         self.assertEqual(leitor_obs.encaixar_slot(equip, 89, 29), (73, 13, 105, 45))
         self.assertIsNone(leitor_obs.encaixar_slot(equip, 89, 101))                       # slot vazio
+        # colar de caveira: a caveira branca fica colada no número "5" (logo acima e à esquerda dele)
+        self.assertEqual(leitor_obs.encaixar_slot(equip, 149, 29), (133, 13, 165, 45))
+        self.assertEqual(leitor_obs.ler_contagem(equip.crop((133, 13, 165, 45))), '5')
+        # Garlic Necklace: o pingente branco fica entre o "1" e o "2" e encosta em cima do número
+        self.assertEqual(leitor_obs.encaixar_slot(equip, 209, 29), (193, 13, 225, 45))
+        self.assertEqual(leitor_obs.ler_contagem(equip.crop((193, 13, 225, 45))), '127')
+
+    def test_pedra_clara_colada_no_numero(self):
+        # um colar com uma pedra clara logo à esquerda do número (só o contorno preto separa os dois)
+        equip = Image.open(os.path.join(AQUI, 'test_leitor_obs_equip.png')).convert('RGB')
+        claro = leitor_obs._linhas_slot(equip.crop((73, 13, 105, 45)))
+        _, _, pecas = leitor_obs._ler_linha_slot(claro, leitor_obs.SLOT_TOPO)
+        inicio = pecas[0][1]
+        for yy in range(12, 31):                             # vai até a metade direita do slot, acima do número
+            for xx in range(inicio - 5, inicio):             # a coluna "inicio" é o contorno do primeiro dígito
+                equip.putpixel((73 + xx, 13 + yy), (205, 200, 212))
+        self.assertEqual(leitor_obs.encaixar_slot(equip, 89, 29), (73, 13, 105, 45))
+        self.assertEqual(leitor_obs.ler_contagem(equip.crop((73, 13, 105, 45))), '50')
 
 
 class EstadoDoSlot(unittest.TestCase):

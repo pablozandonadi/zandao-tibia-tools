@@ -195,18 +195,35 @@ def _glifo_slot(claro, y0, x1):
 def _ler_linha_slot(claro, y0):
     """Lê da direita para a esquerda. Cada dígito pode terminar até 5 colunas antes de onde o anterior começa
     (espaço entre dígitos; o "1" é estreito e fica no meio do espaço de um dígito; a última coluna quase vazia
-    do "4"; um pixel solto do item). Devolve (texto, nota)."""
+    do "4"; um pixel solto do item). Devolve (texto, nota, [(dígito, coluna onde ele começa), ...])."""
     colunas = [sum(claro[y0 + i][x] for i in range(8)) for x in range(TAMANHO)]
     x1 = next((x for x in range(TAMANHO - 1, TAMANHO // 3, -1) if colunas[x]), None)
-    texto, notas = '', []
+    texto, notas, pecas = '', [], []
     while x1 is not None and x1 > 0:
         achados = [(g, x) for x in range(x1, max(-1, x1 - 6), -1) if (g := _glifo_slot(claro, y0, x))]
         if not achados:
             break
         (nota, c, w), x = max(achados, key=lambda k: (k[0][0], k[1]))
         texto, x1 = c + texto, x - w
+        pecas.insert(0, (c, x - w + 1))
         notas.append(nota)
-    return texto, (sum(notas) / len(notas) if notas else 0)
+    return texto, (sum(notas) / len(notas) if notas else 0), pecas
+
+
+def _contorno_slot(claro, y0, pecas):
+    """O número do Tibia tem contorno escuro: logo acima e logo abaixo de cada coluna de cada dígito não pode ter
+    nada claro. Isso acerta a altura do número mesmo com o desenho do item encostado nele (a caveira branca de um
+    colar, o pingente do Garlic Necklace entre o "1" e o "2", uma pedra clara ao lado)."""
+    for c, x0 in pecas:
+        linhas = GLIFOS_SLOT[c]
+        for j in range(len(linhas[0])):
+            coluna = [linhas[i][j] == '#' for i in range(8)]
+            if not any(coluna):
+                continue
+            topo, fundo = coluna.index(True), 7 - coluna[::-1].index(True)
+            if claro[y0 + topo - 1][x0 + j] or (y0 + fundo + 1 < len(claro) and claro[y0 + fundo + 1][x0 + j]):
+                return False
+    return True
 
 
 def ler_contagem(icone):
@@ -214,7 +231,7 @@ def ler_contagem(icone):
     claro = _linhas_slot(icone)
     melhor = ('', 0)
     for y0 in (SLOT_TOPO - 1, SLOT_TOPO, SLOT_TOPO + 1):
-        texto, nota = _ler_linha_slot(claro, y0)
+        texto, nota, _ = _ler_linha_slot(claro, y0)
         if texto and (len(texto), nota) > (len(melhor[0]), melhor[1]):
             melhor = (texto, nota)
     texto = melhor[0]
@@ -282,12 +299,12 @@ def encaixar_slot(imagem, x, y):
                 continue
             linhas = [claro[dy + j][dx:dx + TAMANHO] for j in range(TAMANHO)]
             faixa = range(SLOT_TOPO, SLOT_TOPO + 8)
-            # teste rápido: o número termina na coluna certa e não passa da linha de cima nem da de baixo
+            # teste rápido: o número termina na coluna certa
             if not any(linhas[j][SLOT_DIREITA] for j in faixa) or any(linhas[j][SLOT_DIREITA + 1] for j in faixa):
                 continue
-            if any(linhas[SLOT_TOPO - 1][TAMANHO // 2:]) or any(linhas[SLOT_TOPO + 8][TAMANHO // 2:]):
+            texto, nota, pecas = _ler_linha_slot(linhas, SLOT_TOPO)
+            if not _contorno_slot(linhas, SLOT_TOPO, pecas):
                 continue
-            texto, nota = _ler_linha_slot(linhas, SLOT_TOPO)
             if texto and texto[0].isdigit() and (melhor is None or (len(texto), nota) > melhor[0]):
                 melhor = ((len(texto), nota), (x0, y0, x0 + TAMANHO, y0 + TAMANHO))
     return melhor[1] if melhor else None
