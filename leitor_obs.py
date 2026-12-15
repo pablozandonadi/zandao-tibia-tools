@@ -237,11 +237,14 @@ def foto_agora():
 
 
 class Leitor:
-    """Lê os ícones marcados 4x por segundo enquanto houver timer "Ler do OBS" ligado.
-    ao_ler(id, situacao, texto, quando) é chamada a cada leitura; status diz como está a conexão."""
+    """Lê os ícones marcados enquanto houver timer "Ler do OBS" ligado.
+    ao_ler(id, situacao, texto, quando) é chamada a cada leitura; status diz como está a conexão.
+    ritmo() diz quantos segundos esperar entre o começo de uma foto e o da próxima (0 = uma atrás da outra,
+    ~7 por segundo); sem ritmo, INTERVALO."""
 
-    def __init__(self, ao_ler):
+    def __init__(self, ao_ler, ritmo=None):
         self._ao_ler = ao_ler
+        self._ritmo = ritmo
         self._icones = {}        # id -> (caixa, Image do ícone pronto)
         self._trava = threading.Lock()
         self._acordar = threading.Event()
@@ -284,7 +287,10 @@ class Leitor:
                         continue
                     situacao, segundos = ler(im.crop(tuple(caixa)), pronto)
                     self._ao_ler(tid, situacao, segundos, quando)
-                time.sleep(max(0.0, INTERVALO - (time.monotonic() - quando)))
+                resto = (self._ritmo() if self._ritmo else INTERVALO) - (time.monotonic() - quando)
+                if resto > 0:
+                    self._acordar.wait(resto)   # definir() acorda antes (timer novo, troca de personagem)
+                    self._acordar.clear()
             except Exception as e:   # OBS fechou, senha trocou, fonte sumiu: tenta de novo em 5 s
                 self.status = str(e) if isinstance(e, ErroObs) else 'Sem conexão com o OBS: ele está aberto?'
                 for tid in icones:

@@ -252,17 +252,23 @@ class EstadoTimer:
 
 class EstadoObs(EstadoTimer):
     """Timer "Ler do OBS": o tempo vem do número escrito no ícone (leitor_obs), não de uma tecla com duração fixa.
-    Uma volta começa quando aparece um cooldown de pelo menos cfg["obs"]["minimo"] s e acaba quando o número chega
-    a zero ou o ícone volta a ficar pronto. Se a bin (ou outra coisa) cortar o cooldown, o número cai e a volta segue.
-    O Tibia escreve "38" (corta a fração) acima de 10 s e "5.7" abaixo: o fim estimado só muda quando sai da faixa
-    que o número mostra, para a barra não ficar pulando."""
-    FOLGA = 0.25   # a foto do OBS chega um pouco atrasada
+    Uma volta começa quando aparece um cooldown de pelo menos cfg["obs"]["minimo"] s e acaba quando o cooldown
+    desta magia acaba. Se a beam (ou outra coisa) cortar o cooldown, o número cai e a volta segue.
+
+    O Tibia corta a fração ("38" = de 38 a 39 s; "5.7" = de 5,7 a 5,8 s), então cada foto diz que o fim está numa
+    faixa [agora + número, agora + número + passo). Cada foto nova estreita essa faixa (o fim estimado é o meio);
+    se a foto não cabe nela, o cooldown foi cortado e a faixa recomeça pela foto.
+    O ícone mostra o maior entre o cooldown da magia e o de grupo (~2 s depois de qualquer magia de ataque):
+    quando a magia está acabando e o número sobe para um valor pequeno, é o de grupo tapando o fim, e ele é
+    ignorado (o aviso toca quando a magia acaba, para dar tempo de escolhê-la na próxima janela)."""
+    TREMOR = 0.04   # a foto pode ser de um quadro um pouco antes ou depois da hora marcada
 
     def __init__(self, cfg):
         super().__init__(dict(cfg))
         self.cfg["modo"] = "ignora"
         self.visto = ""      # última leitura: cd, pronta, escura, nao_confere, sem_obs
         self._prontas = 0
+        self._faixa = None   # (de, até): onde o fim desta volta pode estar
         self._queda = False  # viu uma queda grande do número e espera a próxima foto confirmar
 
     def usar_cfg(self, cfg):
@@ -281,31 +287,37 @@ class EstadoObs(EstadoTimer):
         self.visto = situacao
         if situacao == "pronta":
             self._prontas += 1
-            if self.rodando and self._prontas >= 2:   # duas fotos seguidas sem cooldown: acabou antes do previsto
+            # ícone limpo = magia pronta. Perto do fim uma foto basta; longe dele, espera a segunda confirmar.
+            if self.rodando and (self._prontas >= 2 or self.fim - agora < 1.5):
                 self.fim = min(self.fim, agora)
             return False
         self._prontas = 0
         if situacao != "cd":
             return False
         valor = float(texto)
-        passo = 0.1 if "." in str(texto) else 1.0     # o que o número mostra: [valor, valor + passo)
+        passo = 0.1 if "." in str(texto) else 1.0
+        de, ate = agora + valor - self.TREMOR, agora + valor + passo + self.TREMOR
         resta = self.restante(agora)
         if resta is None or valor > resta + 1.5:      # cooldown novo (ou soltou de novo antes de eu ver acabar)
             if valor < self.cfg["obs"]["minimo"]:
                 return False                            # cooldown de grupo de outra magia: não é volta
+            self._faixa = (de, ate)
             self.fim = agora + valor + passo / 2
             self.cfg["duracao"] = max(0.1, valor + passo / 2)
             self.tocou = self._queda = False
             return True
-        queda = resta - (valor + passo)
-        if resta < valor - self.FOLGA:
-            self.fim = agora + valor
-        elif queda > self.FOLGA:                      # o número caiu mais rápido (ex.: beam cortando o cooldown)
-            if queda > 3 and not self._queda:          # queda grande só vale se a próxima foto confirmar
+        antigo_de, antigo_ate = self._faixa or (self.fim, self.fim)
+        if de >= antigo_ate and valor < self.cfg["obs"]["minimo"]:
+            return False                                # cooldown de grupo tapando o fim desta magia
+        novo_de, novo_ate = max(antigo_de, de), min(antigo_ate, ate)
+        if novo_de >= novo_ate:                         # não cabe: o cooldown foi cortado (beam) ou a leitura mudou
+            if antigo_de - ate > 3 and not self._queda:  # queda grande só vale se a próxima foto confirmar
                 self._queda = True
                 return False
-            self.fim = agora + valor + passo
+            novo_de, novo_ate = de, ate
         self._queda = False
+        self._faixa = (novo_de, novo_ate)
+        self.fim = (novo_de + novo_ate) / 2
         return False
 
 
@@ -533,7 +545,7 @@ class Motor:
         self._alerta_fixo = None      # id do timer cujo alerta está parado na tela esperando a tecla
         self._piscou = {}             # id -> fim da volta em que o alerta já começou a piscar
         self._pisca_dono = None       # id do timer cujo alerta está piscando agora
-        self._leitor = leitor_obs.Leitor(self._leitura_obs)   # timers "Ler do OBS"
+        self._leitor = leitor_obs.Leitor(self._leitura_obs, self._ritmo_obs)   # timers "Ler do OBS"
         self._fotos_prontas = {}      # PNG base64 -> Image (foto do ícone pronto, decodificada uma vez)
         garantir_sons_prontos()
         self._sincronizar()
@@ -595,6 +607,27 @@ class Motor:
                         continue
                 icones[tid] = (tuple(obs["caixa"]), fotos[obs["icone"]])
         return icones
+
+    # Pausa entre fotos do OBS: perto de um aviso, uma foto atrás da outra (o fim fica mais certo e o ícone limpo
+    # aparece logo); longe dele, menos fotos para não pesar no OBS. Parado, só espera a magia ser solta.
+    RITMO_PERTO, RITMO_MEIO, RITMO_LONGE, RITMO_PARADO = 2.5, 6.0, 1.0, 0.5
+
+    def _ritmo_obs(self):
+        agora = time.monotonic()
+        with self._trava:
+            faltas = []
+            for e in self.estados.values():
+                if isinstance(e, EstadoObs) and e.rodando:
+                    antes = min(e.cfg["antes"], e.cfg["duracao"])
+                    faltas.append(e.fim - agora)
+                    if antes > 0 and not e.tocou:
+                        faltas.append(e.fim - antes - agora)
+        if not faltas:
+            return self.RITMO_PARADO
+        falta = min(faltas)
+        if falta <= self.RITMO_PERTO:
+            return 0.0
+        return leitor_obs.INTERVALO if falta <= self.RITMO_MEIO else self.RITMO_LONGE
 
     def _leitura_obs(self, tid, situacao, texto, quando):
         """Chamada pelo leitor do OBS a cada foto (fora da thread do motor)."""

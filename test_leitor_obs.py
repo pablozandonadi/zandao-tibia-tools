@@ -5,6 +5,8 @@ As imagens de teste são recortes reais da Captura de jogo do OBS (knight e sorc
 - test_leitor_obs_barra.png: dois pedaços da barra de magias (cinza), um embaixo do outro.
 """
 import os
+import threading
+import time
 import unittest
 
 from PIL import Image
@@ -81,20 +83,41 @@ class ContagemPeloNumero(unittest.TestCase):
         e = at.EstadoObs(timer_obs())
         self.assertFalse(e.leitura(0.0, 'cd', '1.8'))   # beam: 2 s de grupo no ícone da UE não é volta
         self.assertFalse(e.rodando)
-        self.assertTrue(e.leitura(1.0, 'cd', '39'))     # soltou a UE
+        self.assertTrue(e.leitura(1.0, 'cd', '39'))     # soltou a UE: o fim está entre 40 e 41
         self.assertAlmostEqual(e.restante(1.0), 39.5)
-        self.assertFalse(e.leitura(1.25, 'cd', '39'))   # mesmo número: não mexe no fim (barra não pula)
-        self.assertAlmostEqual(e.fim, 40.5)
+        self.assertFalse(e.leitura(1.25, 'cd', '39'))   # ainda 39 aos 1.25: o fim está entre 40.25 e 41
+        self.assertTrue(40.25 < e.fim < 41.0)
+
+    def test_cada_foto_estreita_a_faixa_do_fim(self):
+        e = at.EstadoObs(timer_obs())
+        e.leitura(0.0, 'cd', '5.7')                     # fim entre 5.7 e 5.8
+        e.leitura(0.27, 'cd', '5.4')                    # fim entre 5.67 e 5.77
+        e.leitura(0.52, 'cd', '5.2')                    # fim entre 5.72 e 5.82
+        self.assertAlmostEqual(e.fim, (5.72 + 5.77) / 2, delta=0.05)
 
     def test_beam_cortando_o_cooldown_acompanha_o_numero(self):
         e = at.EstadoObs(timer_obs())
         e.leitura(0.0, 'cd', '39')
         e.leitura(10.0, 'cd', '27')                     # caiu 2 s a mais que o relógio: segue o número
-        self.assertAlmostEqual(e.restante(10.0), 28.0)
+        self.assertAlmostEqual(e.restante(10.0), 27.5)
         e.leitura(11.0, 'cd', '20')                     # queda grande: espera a próxima foto confirmar
-        self.assertAlmostEqual(e.restante(11.0), 27.0)
+        self.assertAlmostEqual(e.restante(11.0), 26.5)
         e.leitura(11.25, 'cd', '20')
-        self.assertAlmostEqual(e.restante(11.25), 21.0)
+        self.assertAlmostEqual(e.restante(11.25), 20.5)
+
+    def test_cooldown_de_grupo_no_fim_nao_atrasa_o_aviso(self):
+        # gravado numa caça: a UE descia, a beam deu 2 s de grupo e o ícone passou a mostrar 1.8 em vez de 0.6
+        e = at.EstadoObs(timer_obs())
+        e.leitura(0.0, 'cd', '5.0')
+        for i in range(1, 18):                          # 4.75, 4.5, ..., 0.75
+            e.leitura(i * 0.25, 'cd', f'{5.0 - i * 0.25:.1f}')
+        fim = e.fim
+        e.leitura(4.5, 'cd', '1.8')                     # o número subiu e é pequeno: é o de grupo
+        e.leitura(4.75, 'cd', '1.5')
+        self.assertAlmostEqual(e.fim, fim)
+        self.assertAlmostEqual(fim, 5.05, delta=0.06)
+        e.tick(fim)
+        self.assertFalse(e.rodando)
 
     def test_acaba_com_aviso_e_texto_de_magia(self):
         e = at.EstadoObs(timer_obs(antes=3))
@@ -115,6 +138,13 @@ class ContagemPeloNumero(unittest.TestCase):
         e.tick(5.25)
         self.assertFalse(e.rodando)
 
+    def test_icone_limpo_perto_do_fim_encerra_na_hora(self):
+        e = at.EstadoObs(timer_obs())
+        e.leitura(0.0, 'cd', '1.2')
+        e.leitura(0.9, 'pronta')                        # faltava 0.35 s: uma foto limpa basta
+        e.tick(0.9)
+        self.assertFalse(e.rodando)
+
     def test_soltar_de_novo_recomeca(self):
         e = at.EstadoObs(timer_obs())
         e.leitura(0.0, 'cd', '5.7')
@@ -130,6 +160,7 @@ class ContagemPeloNumero(unittest.TestCase):
 class MotorComObs(unittest.TestCase):
     def motor(self, timers, ligado=True):
         m = at.Motor.__new__(at.Motor)
+        m._trava = threading.Lock()
         m.cfg = {**at.PADRAO, 'ligado': ligado, 'timers': timers}
         m.personagem = 'Zandao'
         m.estados, m._piscou, m._previas, m._avisos = {}, {}, [], {}
@@ -149,6 +180,20 @@ class MotorComObs(unittest.TestCase):
         self.assertNotIsInstance(m.estados['p'], at.EstadoObs)
         self.assertEqual(list(m._icones_obs()), ['ue'])
         self.assertEqual(self.motor([ue], ligado=False)._icones_obs(), {})
+
+    def test_le_mais_rapido_perto_do_fim(self):
+        m = self.motor([timer_obs(personagem='Zandao', antes=3)])
+        self.assertEqual(m._ritmo_obs(), m.RITMO_PARADO)    # esperando a magia ser solta
+        e = m.estados['ue']
+        agora = time.monotonic()
+        e.leitura(agora, 'cd', '30')
+        self.assertEqual(m._ritmo_obs(), m.RITMO_LONGE)     # falta muito: 1 foto por segundo
+        e.fim = time.monotonic() + 7.5                      # aviso (3 s antes) daqui a 4.5 s
+        self.assertEqual(m._ritmo_obs(), 0.25)
+        e.fim = time.monotonic() + 5                        # aviso daqui a 2 s: uma foto atrás da outra
+        self.assertEqual(m._ritmo_obs(), 0.0)
+        e.tocou = True                                      # aviso já tocou; o fim é daqui a 5 s
+        self.assertEqual(m._ritmo_obs(), 0.25)
 
     def test_salvar_de_novo_nao_perde_a_volta(self):
         m = self.motor([timer_obs(personagem='Zandao')])

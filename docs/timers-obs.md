@@ -17,10 +17,16 @@ A captura normal da tela não serve: o Tibia usa WDA_MONITOR e fica preto (ver d
     `('escura', None)` (escurecido sem número legível, ex. cursor tapando) ou `('nao_confere', None)`.
   - `encaixar(imagem, x, y)`: acha o quadrado de 32 px em volta do clique pela moldura mais uniforme; `None` se não houver
     moldura (ex. barras com ícones menores).
-  - `Leitor`: thread que tira 4 fotos/s (jpg ~90-150 ms no OBS) só enquanto existe timer do OBS ligado.
+  - `Leitor(ao_ler, ritmo)`: thread de fotos (jpg ~140 ms cada no OBS) só enquanto existe timer do OBS ligado.
+    O ritmo vem de `Motor._ritmo_obs`: uma foto atrás da outra (~6/s) a até 2,5 s do aviso ou do fim, 4/s até 6 s,
+    1/s quando falta mais, 2/s esperando a magia ser solta.
 - `audio_timers.EstadoObs`: a volta começa quando aparece um número ≥ `obs.minimo` (padrão 3 s, para ignorar o cooldown
-  de grupo de ~2 s que aparece em todos os ícones de ataque); o fim acompanha o número (queda grande precisa de 2 fotos
-  seguidas); duas fotos "pronta" seguidas encerram antes.
+  de grupo de ~2 s que aparece em todos os ícones de ataque). Cada foto diz que o fim está em
+  [hora + número, hora + número + passo) (±0,04 s); as faixas se cruzam e o fim estimado é o meio (fica a ~0,05 s do
+  real). Foto fora da faixa = cooldown cortado (beam): recomeça pela foto (queda > 3 s precisa de 2 fotos).
+  O ícone mostra o maior entre o cooldown da magia e o de grupo: número pequeno acima da faixa é o grupo tapando o fim
+  e é ignorado, então o aviso toca quando a magia acaba (antes, esperava o grupo: ~1 s de atraso na caça).
+  Ícone limpo encerra na hora se faltava < 1,5 s; longe do fim, precisa de 2 fotos.
 - `web_api.audio_obs_foto` / `audio_obs_marcar(x, y, exato=False)` e a janela `#modal-obs-icone` (foto → clique → lupa 4x
   → clique no ícone → setas de ajuste fino de 1 px). O ícone precisa estar pronto na foto (vira a referência).
 - Configuração no timer: `"gatilho": "obs"`, `"obs": {"caixa": [x0, y0, x1, y1], "icone": "<png base64>", "minimo": 3}`.
@@ -34,4 +40,5 @@ A captura normal da tela não serve: o Tibia usa WDA_MONITOR e fica preto (ver d
 ## Testes
 
 `test_leitor_obs.py` usa recortes reais (`test_leitor_obs_icones.png`, `test_leitor_obs_barra.png`). Conferido também
-com 3 gravações (3.100 fotos, knight e sorcerer, com beam) e ao vivo numa caça em 15/12/2026.
+com 3 gravações (3.100 fotos, knight e sorcerer, com beam) e com leituras ao vivo de caças em 15/12/2026 (fim real
+medido pela foto do último décimo e a primeira foto limpa).
