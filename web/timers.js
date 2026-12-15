@@ -46,6 +46,7 @@ function organizarFormAudio(t) {
   groups[0].remove();
   visual.append(text);
   $('au-form-bar').replaceChildren(sec('Barra deste timer', [bar]));
+  if (t.gatilho === 'obs') bar.insertAdjacentHTML('afterend', '<p class="dica" style="margin:8px 0 0">👁 Neste modo a barra segue o número do ícone no OBS: quando a beam corta o cooldown, ela diminui junto.</p>');
   color.remove();
   $('au-form-cor').replaceChildren();
   t.cor_texto ||= t.cor || 'amarelo';

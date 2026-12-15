@@ -29,6 +29,9 @@ A captura normal da tela não serve: o Tibia usa WDA_MONITOR e fica preto (ver d
   Ícone limpo encerra na hora se faltava < 1,5 s; longe do fim, precisa de 2 fotos.
 - `web_api.audio_obs_foto` / `audio_obs_marcar(x, y, exato=False)` e a janela `#modal-obs-icone` (foto → clique → lupa 4x
   → clique no ícone → setas de ajuste fino de 1 px). O ícone precisa estar pronto na foto (vira a referência).
+- Barra no Tibia: a barra do timer (overlay, `cfg_barra`) usa `restante / duracao` do estado; no modo OBS a duração
+  é a da volta lida, então a barra cai junto quando a beam corta. Trocar um timer de tecla para "Ler do OBS" mantém
+  a barra e a posição dela.
 - Configuração no timer: `"gatilho": "obs"`, `"obs": {"caixa": [x0, y0, x1, y1], "icone": "<png base64>", "minimo": 3}`.
 
 ## Limites

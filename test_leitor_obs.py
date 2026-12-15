@@ -195,6 +195,17 @@ class MotorComObs(unittest.TestCase):
         e.tocou = True                                      # aviso já tocou; o fim é daqui a 5 s
         self.assertEqual(m._ritmo_obs(), 0.25)
 
+    def test_barra_cai_junto_com_a_beam(self):
+        # a UE de tecla (40 s fixos, barra no topo) trocada para "Ler do OBS" mantém a barra, que segue o número
+        ue = timer_obs(personagem='Zandao', barra=True, duracao=40)
+        m = self.motor([ue])
+        e = m.estados['ue']
+        self.assertTrue(e.cfg['barra'])
+        e.leitura(0.0, 'cd', '39')
+        self.assertAlmostEqual(e.restante(0.0) / e.cfg['duracao'], 1.0)   # cheia quando solta
+        e.leitura(10.0, 'cd', '25')                                       # beam cortou 4 s
+        self.assertAlmostEqual(e.restante(10.0) / e.cfg['duracao'], 25.5 / 39.5, places=2)
+
     def test_salvar_de_novo_nao_perde_a_volta(self):
         m = self.motor([timer_obs(personagem='Zandao')])
         m.estados['ue'].leitura(0.0, 'cd', '39')
