@@ -67,9 +67,16 @@ class LayoutInventario(unittest.TestCase):
         pacote = set(json.loads(_ler("packaging-resources.json"))["files"])
         usados = re.findall(r'<img class="nav-icon" src="([^"]+)"', self.html)
         self.assertEqual(len(usados), len(self.itens))
-        for arquivo in usados + ["layout.css", "layout.js"]:
+        for arquivo in usados + ["layout.css", "layout.js", "novidades.js"]:
             self.assertTrue(os.path.isfile(os.path.join(WEB, *arquivo.split("/"))), arquivo)
             self.assertIn("web/" + arquivo, pacote)
+
+    def test_novidades_da_mais_nova_para_a_mais_antiga(self):
+        linhas = re.findall(r"\{ versao: '(\d+\.\d+\.\d+)', data: '\d{2}/\d{2}/\d{4}', texto: '([^']+)' \}", _ler("web", "novidades.js"))
+        self.assertEqual(len(linhas), _ler("web", "novidades.js").count("{ versao:"))
+        versoes = [tuple(map(int, v.split("."))) for v, _ in linhas]
+        self.assertEqual(versoes, sorted(set(versoes), reverse=True))
+        self.assertLessEqual(max(len(t) for _, t in linhas), 220, "comentário curto")
 
     def test_cada_item_diz_onde_ficava(self):
         for item in self.itens:

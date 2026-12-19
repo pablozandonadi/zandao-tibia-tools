@@ -54,3 +54,9 @@ A aba Guild Stats > Comparar personagens consulta o comparador oficial https://g
 A tabela preserva os indicadores e períodos da fonte, traduz os rótulos e mantém os nomes oficiais dos personagens. HTML remoto não é inserido na interface: células são extraídas e renderizadas como texto escapado. O cache é separado por grupo e ordem dos nomes; falhas mostram a consulta anterior identificada como desatualizada. Nomes duplicados ou inválidos são rejeitados e uma resposta com personagens diferentes não é aceita.
 
 Validação: consulta HTTP real do comparador retornou dois personagens e 33 indicadores; testes cobrem dois/cinco nomes, codificação da URL, cache, respostas parciais e verificação interna. Interface conferida no Chrome em janela estreita com dados fictícios. O acesso após desafio humano continua sujeito à aceitação do WebView2 pela fonte.
+
+## Site recusando o app (18/12/2026)
+
+O Cloudflare do GuildStats passou a responder "Sorry, you have been blocked" para o app. Teste de controle na mesma internet: a página inicial abre no navegador e num cliente comum (HTTP 200), mas a identificação `ZandaoTibiaTools/1.0` recebe 403 com essa página. Isso é uma recusa do site, não um desafio que o usuário possa concluir.
+
+O app não troca a identificação nem tenta outro caminho para passar. `AccessBlocked` mostra o motivo, conserva a última consulta salva, oferece "Abrir no meu navegador" e fecha a janela de verificação se a recusa aparecer nela. A recusa vale para todas as consultas por 15 minutos; só Atualizar (ou Verificar acesso no app) refaz antes disso. Se o site voltar a liberar, a consulta volta sozinha. O caminho correto é pedir liberação ao responsável pelo GuildStats.

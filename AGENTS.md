@@ -4,6 +4,10 @@ Esta pasta é a fonte compartilhada entre Codex, Claude e o usuário. Preserve a
 
 Leia docs/pipeline-beta.md antes de alterar compilação, atualização ou publicação. Código e documentação devem permanecer acessíveis aos dois assistentes. Dados pessoais nunca entram em commits ou pacotes.
 
+## Novidades para o usuário
+
+O botão ? do app mostra `web/novidades.js`. Toda mudança que o usuário percebe entra lá, num comentário curto e em português, na linha da próxima versão original (a última publicada + 1). Não citar recursos exclusivos do administrador.
+
 ## Entrega obrigatória para análise
 
 Por orientação permanente do usuário, ao concluir qualquer mudança no aplicativo, validar e publicar automaticamente a Beta oficial para análise, sem pedir novamente autorização. Commits e push em develop estão autorizados para preparar essa Beta. A entrega só termina após confirmar o pipeline e os artefatos disponíveis; informar a versão e o link da Beta.

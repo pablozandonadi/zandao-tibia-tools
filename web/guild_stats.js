@@ -19,9 +19,10 @@ function gsTable(headers, rows, comparison=false) {
 }
 function gsTiles(items) { return `<div class="gs-tiles">${items.map(([label,value])=>`<div class="card calmo"><div class="dica">${esc(label)}</div><b>${gsSignedText(value)}</b></div>`).join('')}</div>`; }
 function gsRender(r) {
-  if(r.erro) { $('gs-result').innerHTML=`<div class="card">${esc(r.erro)}</div>`; return; }
+  const abrir=r.blocked?`<div class="acoes" style="margin-top:12px"><a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Abrir no meu navegador</a></div>`:'';
+  if(r.erro) { $('gs-result').innerHTML=`<div class="card">${esc(r.erro)}${abrir}</div>`; return; }
   let body=`<div class="card calmo"><h2 class="sub">${esc(r.name)} · ${GS_TABS[r.tab]}</h2><p class="dica">Atualização na fonte: ${esc(r.updated || 'não informada')} · Consulta: ${esc(r.fetched)}${r.stale?' · Cache anterior (falha ao atualizar)':''}</p><p class="dica">${esc(r.notice||'')}</p></div>`;
-  if(r.erro_cache) body+=`<div class="card" role="status">${esc(r.erro_cache)}</div>`;
+  if(r.erro_cache) body+=`<div class="card" role="status">${esc(r.erro_cache)}${abrir}</div>`;
   if(r.tab==='experience') {
     const days=r.days||[];
     const exact=n=>days.find(d=>d.date===gsDate(n));

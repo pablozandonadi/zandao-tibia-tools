@@ -91,8 +91,12 @@ function rodapePersonagem() {
   });
   busca.addEventListener('keydown', (e) => { if (e.key === 'Enter') doConfig().find((n) => !n.classList.contains('fora'))?.click(); });
 
-  // "Onde foi parar cada coisa": monta a lista pelos próprios itens do menu
+  // botão ?: versão instalada, o que mudou em cada uma (novidades.js) e, pelos próprios itens do menu, onde foi parar cada coisa
   el('t-ajuda').addEventListener('click', () => {
+    const v = el('versao-app').textContent.replace(/^v/, ''), base = v.split('-')[0], beta = v.includes('-beta.');
+    const atual = (beta && NOVIDADES.find((n) => n.versao.localeCompare(base, 'en', { numeric: true }) > 0)) || NOVIDADES.find((n) => n.versao === base);
+    el('nov-instalado').textContent = v ? `Tibia Tudo ${beta ? 'Beta' : '(versão original)'} · v${v}` : 'Tibia Tudo';
+    el('nov-lista').innerHTML = NOVIDADES.map((n) => `<li class="${n === atual ? 'atual' : ''}"><div><b>v${n.versao}</b><small>${n.data}</small>${n === atual ? `<i>${beta && n.versao !== base ? 'em teste nesta Beta' : 'instalada'}</i>` : ''}</div><p>${esc(n.texto)}</p></li>`).join('');
     const linhas = navItens().filter(navVisivel).map((n) => {
       const g = n.closest('[data-grupo]').querySelector('h3').textContent, nome = n.querySelector('.txt').textContent;
       return `<tr><td>${esc(n.dataset.antes)}</td><td><button class="onde-ir" data-ir="${n.dataset.pagina}:${n.dataset.secao || ''}">${esc(g === nome ? nome : `${g} › ${nome}`)}</button></td></tr>`;

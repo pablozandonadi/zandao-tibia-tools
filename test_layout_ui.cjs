@@ -1,4 +1,4 @@
-// Menu de cima, submenu, gaveta, busca das Configurações e rodapé, no index.html de verdade (só com layout.js e a API trocada).
+// Menu de cima, submenu, gaveta, busca das Configurações e rodapé, no index.html de verdade (só com layout.js, novidades.js e a API trocada).
 // Uso: CHROME_PATH=<chrome.exe> NODE_PATH=<node_modules com playwright> node test_layout_ui.cjs
 const { chromium } = require('playwright'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const WEB = path.resolve(__dirname, 'web');
@@ -22,7 +22,7 @@ const STUBS = `
       const url = new URL(r.request().url()), arq = path.join(WEB, decodeURIComponent(url.pathname));
       if (url.hostname !== 'app.test' || !fs.existsSync(arq)) return r.fulfill({ status: 404, body: '' });
       if (!arq.endsWith('index.html')) return r.fulfill({ path: arq });
-      const html = fs.readFileSync(arq, 'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (t) => (t.includes('layout.js') ? t : '')).replace('</body>', `<script>${STUBS}</script></body>`);
+      const html = fs.readFileSync(arq, 'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (t) => (/layout\.js|novidades\.js/.test(t) ? t : '')).replace('</body>', `<script>${STUBS}</script></body>`);
       return r.fulfill({ contentType: 'text/html; charset=utf-8', body: html });
     });
     await page.goto('http://app.test/index.html');
@@ -72,8 +72,13 @@ const STUBS = `
     assert.match(await page.locator('.rp-pers').innerText(), /Knight Um\s*Level 100 · Elite Knight · Rasteibra/);
     await page.click('.rp-pers'); assert.equal(await titulo(), 'Meus personagens');
     await page.click('#cafe-apoio'); assert.equal(await ve('#apoio-pix'), true);
-    await page.click('#t-ajuda'); assert.ok(await page.locator('#onde-lista tr').count() >= 30);
-    await page.click('[data-ir="config:live"] >> visible=true'); assert.equal(await page.locator('#onde-dialog').evaluate((d) => d.open), false); assert.equal(await ve('#obs-live'), true);
+    for (const [v, nome, selo] of [['1.0.66-beta.1.1', 'Tibia Tudo Beta · v1.0.66-beta.1.1', /^v1\.0\.67.*em teste nesta Beta/s], ['1.0.66', 'Tibia Tudo (versão original) · v1.0.66', /^v1\.0\.66.*instalada/s], ['1.0.67', 'Tibia Tudo (versão original) · v1.0.67', /^v1\.0\.67.*instalada/s]]) {
+      await page.evaluate((t) => { document.getElementById('versao-app').textContent = 'v' + t; }, v); await page.click('#t-ajuda');
+      assert.equal(await page.locator('#nov-instalado').innerText(), nome); assert.match(await page.locator('#nov-lista .atual').innerText(), selo); assert.equal(await page.locator('#nov-lista .atual').count(), 1);
+      await page.click('#onde-fechar');
+    }
+    await page.click('#t-ajuda'); await page.click('.nov-onde summary'); assert.ok(await page.locator('#onde-lista tr').count() >= 30);
+    await page.click('#onde-lista [data-ir="config:live"]'); assert.equal(await page.locator('#onde-dialog').evaluate((d) => d.open), false); assert.equal(await ve('#obs-live'), true);
 
     // janela estreita / modo gadget: gaveta com tudo, e nada passa da largura
     for (const width of [300, 340, 700, 801, 960, 1320]) {
@@ -83,6 +88,9 @@ const STUBS = `
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth || ['.zt-topo', '.zt-rodape'].some((s) => { const e = document.querySelector(s); return e.scrollWidth > e.clientWidth; })), false, 'cabe em ' + width);
     }
     await page.setViewportSize({ width: 340, height: 640 });
+    // sem personagem o texto do rodapé é mais comprido: quem encolhe é ele, não a versão e a xícara
+    await page.evaluate(() => { document.getElementById('rp-nome').textContent = 'Cadastrar personagem'; document.getElementById('dia-ss').textContent = '5h23'; for (const id of ['boost-boss', 'boost-criatura']) document.getElementById(id).innerHTML = '<img alt="">'; });
+    assert.ok(await page.evaluate(() => document.getElementById('cafe-apoio').getBoundingClientRect().right <= innerWidth));
     assert.equal(await ve('.zt-lado'), false); await page.click('#abrir-gaveta');
     assert.equal(await page.locator('.nav-item:visible').count(), rotas.length - 1, 'a gaveta lista tudo (menos o Admin escondido)');
     await page.keyboard.press('Escape'); assert.equal(await ve('.zt-lado'), false);

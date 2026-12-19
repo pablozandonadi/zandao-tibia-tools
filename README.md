@@ -2,7 +2,7 @@
 
 Um programa só para quem joga Tibia, com menus para análise e planejamento:
 
-O menu fica em cima; ao lado aparece o submenu de cada um. O botão **?** do topo mostra onde foi parar o que existia no menu antigo.
+O menu fica em cima; ao lado aparece o submenu de cada um. O botão **?** do topo mostra a versão instalada, o que mudou em cada uma (`web/novidades.js`) e onde foi parar o que existia no menu antigo.
 
 | Menu | O que tem dentro |
 | --- | --- |

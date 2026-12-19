@@ -20,8 +20,15 @@ _browser_lock = threading.Lock()
 _browser = None
 _failures = {}
 
+_blocked_at = 0.0
+
 class VerificationRequired(Exception):
     pass
+
+class AccessBlocked(Exception):
+    """O site recusou o app (não é um desafio que o usuário possa concluir). Não insistir nem tentar por outro caminho."""
+    def __init__(self):
+        super().__init__('O GuildStats está recusando o acesso do Tibia Tudo. Não é problema no seu PC nem no personagem: no seu navegador a página abre normal.')
 
 def _cache_file(key):
     digest = hashlib.sha256(json.dumps(key).encode()).hexdigest()
@@ -54,6 +61,33 @@ def _save_cache(key, data):
 def _challenge(html):
     return 'cf-chl-' in html or 'Just a moment' in html
 
+def _refused(html):
+    return 'you have been blocked' in html.casefold()
+
+def _fetch(url, tab, previous, forcar, interagir):
+    """Consulta direta; desafio abre a janela do app. Recusa do site vale para tudo e só é refeita após 15 minutos ou em Atualizar."""
+    global _blocked_at
+    if not forcar and time.time() - _blocked_at < 900: raise AccessBlocked()
+    request = urllib.request.Request(url, headers={'User-Agent': 'ZandaoTibiaTools/1.0', 'Accept-Language': 'en'})
+    try:
+        try:
+            with urllib.request.urlopen(request, timeout=15) as response:
+                html = response.read(2_000_000).decode('utf-8', errors='replace')
+            if _challenge(html) or (tab == 'history' and 'charHistoryTurnstile' in html and not parse(html, tab)['tables']): raise VerificationRequired('Verificação necessária.')
+        except (urllib.error.HTTPError, VerificationRequired) as blocked:
+            if isinstance(blocked, urllib.error.HTTPError):
+                if blocked.code != 403: raise
+                if _refused(blocked.read(200_000).decode('utf-8', errors='replace')): raise AccessBlocked()
+            if previous and not forcar:
+                raise VerificationRequired('O GuildStats exige verificação. Use Verificar acesso no app para atualizar.')
+            html = _browser_html(url, tab, interagir)
+        if _challenge(html): raise VerificationRequired('Verificação necessária.')
+    except AccessBlocked:
+        _blocked_at = time.time()
+        raise
+    _blocked_at = 0.0
+    return html
+
 def _browser_html(url, tab, interactive=False):
     """Read in the same WebView session; never expose the application's Python API."""
     global _browser
@@ -82,13 +116,16 @@ def _browser_html(url, tab, interactive=False):
                 matches = all(query.get(k) == v for k, v in urllib.parse.parse_qs(expected.query).items())
                 if current.scheme == 'https' and current.hostname == 'guildstats.eu' and current.path == expected.path and matches:
                     html = window.evaluate_js('document.documentElement.outerHTML')
+                    if isinstance(html, str) and _refused(html):
+                        window.hide()
+                        raise AccessBlocked()
                     if isinstance(html, str) and len(html) <= 2_000_000 and not _challenge(html):
                         parsed = parse(html, tab)
                         valid = bool(profile(html).get('Level')) if tab == 'character' else bool(parsed['tables'])
                         if valid:
                             window.hide()
                             return html
-            except VerificationRequired:
+            except (VerificationRequired, AccessBlocked):
                 raise
             except Exception:
                 pass
@@ -184,20 +221,11 @@ def buscar(nome, tab='experience', forcar=False, pagina=1, interagir=False):
         failure = _failures.get(key)
         if failure and not forcar and not interagir and time.time()-failure[0]<60:
             return {**previous[1], 'stale': True, 'erro_cache': failure[1], 'verification_required': failure[2]} if previous else {'erro':failure[1], 'verification_required':failure[2]}
+        page = BASE + 'character/' + urllib.parse.quote(nome, safe='') + '#' + tab
         url = BASE + ('character/' + urllib.parse.quote(nome, safe='') if tab=='character' else 'include/character/tab.php?' + urllib.parse.urlencode({'nick': nome, 'tab': tab}))
         try:
             if tab == 'deaths' and pagina > 1: url += '&part=table&page=' + str(pagina)
-            request = urllib.request.Request(url, headers={'User-Agent': 'ZandaoTibiaTools/1.0', 'Accept-Language': 'en'})
-            try:
-                with urllib.request.urlopen(request, timeout=15) as response:
-                    html = response.read(2_000_000).decode('utf-8', errors='replace')
-                if _challenge(html) or (tab == 'history' and 'charHistoryTurnstile' in html and not parse(html, tab)['tables']): raise VerificationRequired('Verificação necessária.')
-            except (urllib.error.HTTPError, VerificationRequired) as blocked:
-                if isinstance(blocked, urllib.error.HTTPError) and blocked.code != 403: raise
-                if previous and not forcar:
-                    raise VerificationRequired('O GuildStats exige verificação. Use Verificar acesso no app para atualizar.')
-                html = _browser_html(url, tab, interagir)
-            if _challenge(html): raise VerificationRequired('Verificação necessária.')
+            html = _fetch(url, tab, previous, forcar, interagir)
             data = parse(html, tab)
             if tab == 'deaths':
                 paging = re.search(r'deathPagination\((\d+),\s*(\d+)\)', html)
@@ -205,7 +233,7 @@ def buscar(nome, tab='experience', forcar=False, pagina=1, interagir=False):
                 data['page'] = pagina
             if tab == 'experience' and not data.get('days'):
                 data['notice'] = 'Sem histórico de XP público para este nome. Confira a grafia ou a presença no top 1000 por vocação.'
-            data.update({'name': nome, 'tab': tab, 'url': BASE+'character/'+urllib.parse.quote(nome, safe='')+'#'+tab, 'fetched': time.strftime('%Y-%m-%d %H:%M:%S'), 'stale': False})
+            data.update({'name': nome, 'tab': tab, 'url': page, 'fetched': time.strftime('%Y-%m-%d %H:%M:%S'), 'stale': False})
             if tab == 'character':
                 data['profile'] = profile(html)
             if len(_cache)>128: _cache.clear()
@@ -215,10 +243,11 @@ def buscar(nome, tab='experience', forcar=False, pagina=1, interagir=False):
             return data
         except Exception as e:
             verification = isinstance(e, VerificationRequired)
-            message = str(e) if verification else 'Não foi possível atualizar o GuildStats. Tente novamente em instantes.'
+            refused = {'blocked': True, 'url': page} if isinstance(e, AccessBlocked) else {}
+            message = str(e) if verification or refused else 'Não foi possível atualizar o GuildStats. Tente novamente em instantes.'
             _failures[key] = (time.time(), message, verification)
-            if previous: return {**previous[1], 'stale': True, 'erro_cache': message + ' Exibindo a última consulta salva.', 'verification_required': verification}
-            return {'erro': message, 'verification_required': verification, 'detail': str(e)}
+            if previous: return {**previous[1], 'stale': True, 'erro_cache': message + ' Exibindo a última consulta salva.', 'verification_required': verification, **refused}
+            return {'erro': message, 'verification_required': verification, 'detail': str(e), **refused}
 
 
 def profile(html):
@@ -296,20 +325,7 @@ def comparar(nomes, forcar=False, interagir=False):
         if failure and not forcar and not interagir and time.time() - failure[0] < 60:
             return {**previous[1], 'stale': True, 'erro_cache': failure[1], 'verification_required': failure[2]} if previous else {'erro': failure[1], 'verification_required': failure[2]}
         try:
-            request = urllib.request.Request(url, headers={'User-Agent': 'ZandaoTibiaTools/1.0', 'Accept-Language': 'en'})
-            try:
-                with urllib.request.urlopen(request, timeout=15) as response:
-                    html = response.read(2_000_000).decode('utf-8', errors='replace')
-                if _challenge(html):
-                    raise VerificationRequired('Verificação necessária.')
-            except (urllib.error.HTTPError, VerificationRequired) as blocked:
-                if isinstance(blocked, urllib.error.HTTPError) and blocked.code != 403:
-                    raise
-                if previous and not forcar:
-                    raise VerificationRequired('O GuildStats exige verificação. Use Verificar acesso no app para atualizar.')
-                html = _browser_html(url, 'compare', interagir)
-            if _challenge(html):
-                raise VerificationRequired('Verificação necessária.')
+            html = _fetch(url, 'compare', previous, forcar, interagir)
             data = parse_comparacao(html, nomes)
             data.update({'name': ' × '.join(data['characters']), 'tab': 'compare', 'url': url,
                          'fetched': time.strftime('%Y-%m-%d %H:%M:%S'), 'stale': False})
@@ -321,8 +337,9 @@ def comparar(nomes, forcar=False, interagir=False):
             return data
         except Exception as error:
             verification = isinstance(error, VerificationRequired)
-            message = str(error) if isinstance(error, (VerificationRequired, ValueError)) else 'Não foi possível atualizar a comparação do GuildStats. Tente novamente em instantes.'
+            refused = {'blocked': True, 'url': url} if isinstance(error, AccessBlocked) else {}
+            message = str(error) if isinstance(error, (VerificationRequired, AccessBlocked, ValueError)) else 'Não foi possível atualizar a comparação do GuildStats. Tente novamente em instantes.'
             _failures[key] = (time.time(), message, verification)
             if previous:
-                return {**previous[1], 'stale': True, 'erro_cache': message + ' Exibindo a última comparação salva.', 'verification_required': verification}
-            return {'erro': message, 'verification_required': verification}
+                return {**previous[1], 'stale': True, 'erro_cache': message + ' Exibindo a última comparação salva.', 'verification_required': verification, **refused}
+            return {'erro': message, 'verification_required': verification, **refused}

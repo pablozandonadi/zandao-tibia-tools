@@ -1617,6 +1617,7 @@
     "web/index.html",
     "web/layout.css",
     "web/layout.js",
+    "web/novidades.js",
     "web/mirror.css",
     "web/mirror.js",
     "web/obs.html",

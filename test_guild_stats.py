@@ -15,6 +15,8 @@ class GuildStatsTests(unittest.TestCase):
         self.addCleanup(paths.stop)
         gs._cache.clear()
         gs._failures.clear()
+        gs._blocked_at = 0.0
+        self.addCleanup(setattr, gs, "_blocked_at", 0.0)
 
     def test_cache_survives_restart_and_network_failure(self):
         key = ('zandao', 'experience')
@@ -35,6 +37,42 @@ class GuildStatsTests(unittest.TestCase):
         self.assertEqual(result['days'][0]['gain'],42)
         browser.assert_called_once_with('https://guildstats.eu/include/character/tab.php?nick=Zandao&tab=experience','experience',True)
         self.assertIsNotNone(gs._read_cache(('zandao','experience')))
+
+    def recusa(self):
+        return urllib.error.HTTPError('url',403,'Forbidden',{},io.BytesIO(b'<h1>Sorry, you have been blocked</h1>'))
+
+    def test_site_refusal_is_explained_without_opening_the_window(self):
+        with patch.object(gs.urllib.request,'urlopen',side_effect=lambda *a,**k: (_ for _ in ()).throw(self.recusa())) as fetch, patch.object(gs,'_browser_html') as browser:
+            result = gs.buscar('Zandao','deaths',interagir=True)
+            self.assertTrue(result['blocked'])
+            self.assertFalse(result['verification_required'])
+            self.assertIn('recusando',result['erro'])
+            self.assertEqual(result['url'],'https://guildstats.eu/character/Zandao#deaths')
+            # o site recusou o app inteiro: outra aba, outro nome e a comparação não insistem
+            self.assertTrue(gs.buscar('Outro','experience',interagir=True)['blocked'])
+            compare = gs.comparar(['Zandao','Outro'],interagir=True)
+            self.assertTrue(compare['blocked'])
+            self.assertTrue(compare['url'].startswith('https://guildstats.eu/compare-characters?'))
+            self.assertEqual(fetch.call_count,1)
+            gs.buscar('Zandao','deaths',forcar=True,interagir=True)   # só o clique em Atualizar tenta de novo
+            self.assertEqual(fetch.call_count,2)
+        browser.assert_not_called()
+
+    def test_site_refusal_keeps_the_last_saved_query(self):
+        gs._save_cache(('zandao','experience'), {'name':'Zandao','days':[]})
+        with patch.object(gs.urllib.request,'urlopen',side_effect=self.recusa()), patch.object(gs,'_browser_html') as browser:
+            result = gs.buscar('Zandao',forcar=True,interagir=True)
+        self.assertTrue(result['stale'] and result['blocked'])
+        browser.assert_not_called()
+
+    def test_refusal_inside_the_window_closes_it(self):
+        from unittest.mock import MagicMock
+        window = MagicMock()
+        window.get_current_url.return_value = 'https://guildstats.eu/character/Zandao'
+        window.evaluate_js.return_value = '<h1>Sorry, you have been blocked</h1>'
+        with patch.object(gs,'_browser',window), self.assertRaises(gs.AccessBlocked):
+            gs._browser_html('https://guildstats.eu/character/Zandao','character',True)
+        window.hide.assert_called_once()
 
     def test_cancel_preserves_cache_and_reports_verification(self):
         gs._save_cache(('zandao','experience'), {'name':'Zandao','days':[]})

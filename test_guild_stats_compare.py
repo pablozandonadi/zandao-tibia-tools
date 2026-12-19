@@ -20,6 +20,8 @@ class GuildStatsCompareTests(unittest.TestCase):
         self.addCleanup(mock.stop)
         gs._cache.clear()
         gs._failures.clear()
+        gs._blocked_at = 0.0
+        self.addCleanup(setattr, gs, "_blocked_at", 0.0)
 
     def test_comparison_uses_official_endpoint_and_canonical_character_names(self):
         with patch.object(gs.urllib.request, 'urlopen', return_value=io.BytesIO(comparison_html().encode())) as fetch:
