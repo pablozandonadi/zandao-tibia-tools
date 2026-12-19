@@ -173,7 +173,7 @@ def admin_request(path,method='GET',body=None):
  try:return InstallationClient(origin,CredentialFile(origin,CANAL_APP)).request(path,method,body)
  except AccessRejected:raise AccessError('Pedido recusado. Confira os dados e tente de novo.') from None
  except AccessError as error:
-  if 'ainda não está disponível' in str(error):raise AccessError('Esta conta ainda não é administradora. Em Configurações › "Tenho um código de acesso", ative o código do dono.') from None
+  if 'ainda não está disponível' in str(error):raise AccessError('Esta conta ainda não é administradora. Em Configurações › Código de acesso, ative o código do dono.') from None
   raise
 
 def owner_get(path):

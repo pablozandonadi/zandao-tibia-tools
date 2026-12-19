@@ -1,4 +1,4 @@
-# Live no OBS (Mirror › 📡 Live no OBS)
+# Live no OBS (Configurações › Live)
 
 Mostra na live o que o app desenha por cima do Tibia: barras dos timers (UE, utamo…), avisos de texto, brilho e nome dos Mirrors, e o item de cada Mirror.
 
@@ -18,7 +18,7 @@ Mostra na live o que o app desenha por cima do Tibia: barras dos timers (UE, uta
 ## Passos do usuário
 
 1. OBS: Ferramentas › Configurações do servidor WebSocket › Ativar › OK (a senha o app lê sozinho).
-2. App: Mirror › Live no OBS › Ligar; Copiar endereço (sem OBS achado, aparece o campo da senha).
+2. App: Configurações › Live (Twitch e OBS) › Ligar; Copiar endereço (sem OBS achado, aparece o campo da senha).
 3. OBS: + › Navegador, colar o endereço.
 4. Copiar transformação da Captura de jogo do Tibia e colar na Fonte de navegador.
 

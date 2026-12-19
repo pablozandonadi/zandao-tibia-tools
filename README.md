@@ -2,18 +2,23 @@
 
 Um programa só para quem joga Tibia, com menus para análise e planejamento:
 
-| Aba | O que faz |
+O menu fica em cima; ao lado aparece o submenu de cada um. O botão **?** do topo mostra onde foi parar o que existia no menu antigo.
+
+| Menu | O que tem dentro |
 | --- | --- |
-| **Embuimentos** | Calculadora dos embuimentos Powerful (mesmas regras da planilha `calculadora_embuiment`). Você digita os preços, sem IA e sem ler prints. |
-| **Hunt Analyser** | Loot Split + Tibia Damage juntos: cola os textos do Tibia e sai a análise no estilo do hunt-analyser.com. |
-| **Criaturas da hunt** | Composição por quantidade, GIFs, importação do Hunting Analyser, Received Damage opcional, gráficos de elementos e maiores golpes da Wiki. |
-| **Task Itens Analyser** | Classifica o loot em tasks, materiais de embuimentos e outros itens, com imagens e divisão por jogador. |
-| **Guild Stats** | XP, mortes e informações do personagem em uso pelo GuildStats, com busca por outros personagens. |
-| **Histórico** | Toda hunt analisada fica salva neste PC. Dá para filtrar por personagem, exportar e importar. |
-| **Assistente Tibiano** | Chat (Local Chat com as informações do mundo, Server Log, Help e Tudo IA), Timers Gerais, Shared XP, "Quando eu upo?", Bosstiary, Boss Cooldowns, Stamina e Market. |
-| **Timers** | Timers de áudio: uma tecla apertada no Tibia começa a contagem e o app toca um som no fim (funciona minimizado). |
-| **Prints** | Organiza as screenshots do Tibia em `Personagem / Tipo (/ Mês)`. |
-| **Configurações** | Meus personagens, backup de tudo (exportar/restaurar) e versão/atualização. |
+| **Início** | Hoje no Tibia: boss, criatura, Rashid e as informações do mundo. |
+| **Hunt** | **Hunt Analyser** (Loot Split + Tibia Damage: cola os textos do Tibia e sai a análise), **Histórico** (toda hunt salva neste PC, com filtro, exportar e importar), **Criaturas da hunt** (composição, elementos e maiores golpes da Wiki) e **Task Itens** (separa o loot em tasks, embuimentos e outros). |
+| **Personagem** | **Meus personagens**, **Wheel of Destiny** (Planner, Optimizer e Minhas rodas), **Meus sets**, **Bosstiary**, **Boss Cooldowns**, **Quando eu upo?**, **Shared XP** e **Stamina**. |
+| **Economia** | **Embuimentos** (calculadora dos Powerful, com os preços que você digita), **Market Tracker** e **Serviceiro**. |
+| **Guild** | **Guild Stats** (XP, mortes e rankings), **Character Track** e, para quem tem acesso, **Mensagens no WhatsApp**. |
+| **Ferramentas** | **Timers de áudio** (uma tecla do Tibia começa a contagem e o app toca um som no fim), **Timers gerais**, **Mirror**, **Prints** (organiza as screenshots), **Rádio** e **Networking**. |
+| **Assistente** | Chat: Local Chat, Server Log, Help e Tudo IA. |
+| **Engrenagem** | Janela e aparência, Live (Twitch e OBS), IA do chat, Código de acesso, Backup, Versão e atualização, Apoiar o projeto e Comunidade. |
+
+No rodapé ficam o personagem em uso, boss e criatura do dia, Rashid, server save, a rádio e a versão.
+
+O menu é montado em `web/index.html` (cada `.nav-item` diz a página, a parte dela e onde ficava antes) com `web/layout.js` e `web/layout.css`.
+`test_layout_inventario.py` não deixa nenhum campo, botão ou tela ficar sem lugar no menu; `test_layout_ui.cjs` clica em tudo, inclusive na janela estreita.
 
 Os projetos antigos (`zandao embuimentos`, `tibia-screenshot-organizer-1.0.3`, `macro ek`, `divisor de loot`, `tibiadamage`) continuam
 funcionando separados. Esta pasta tem as suas próprias cópias.
@@ -46,7 +51,7 @@ funcionando separados. Esta pasta tem as suas próprias cópias.
 4. **Despesas extras** (boat, hireling...): quem pagou é reembolsado na divisão. **Copiar resumo** gera o texto para o Discord.
 5. **Seu personagem nesta hunt** (seção que abre e fecha): marque as **preys** (até 3: tipo, estrelas com o bônus
    calculado e a criatura), os **charms** (majors e minors, nível 1, 2 ou 3 e a criatura) e a **roda** (Wheel of Destiny)
-   que você usou, escolhida entre as que você cadastrou em Configurações. Não muda nenhum número
+   que você usou, escolhida entre as que você cadastrou em Wheel of Destiny › Minhas rodas. Não muda nenhum número
    (o que você cola do Tibia já vem com prey e charms); serve para lembrar, ao comparar hunts, por que uma rendeu
    mais. Uma hunt nova começa com as preys e charms da sua última hunt. Hunts antigas ficam como "não informado"
    (diferente de "sem prey") até você marcar.
@@ -88,12 +93,12 @@ clicar em **💾 Salvar alterações**. O Hunt Analyser abre sempre limpo; só o
 
 ## Assistente Tibiano e informações do dia
 
-- **Hoje no Tibia** (no topo do menu lateral, na Home e no Local Chat do Assistente): boss boostado e criatura boostada do dia (TibiaData, atualiza
+- **Hoje no Tibia** (no rodapé, no Início e no Local Chat do Assistente): boss boostado e criatura boostada do dia (TibiaData, atualiza
   sozinho depois do server save), cidade do **Rashid** e quanto falta para o **server save** (10:00 de Berlim; o app
   mostra no horário do seu PC).
-- **Shared XP** (Assistente Tibiano, aba Shared XP): digite um level para ver com quem ele divide XP, ou os levels da party para saber se o shared
+- **Shared XP** (menu Personagem): digite um level para ver com quem ele divide XP, ou os levels da party para saber se o shared
   funciona (o maior pode ser no máximo 3/2 do menor).
-- **Quando eu upo?** (Assistente Tibiano, aba Quando eu upo?): quanto falta para o level alvo e quantas horas/hunts, usando a XP/h média das suas hunts salvas
+- **Quando eu upo?** (menu Personagem): quanto falta para o level alvo e quantas horas/hunts, usando a XP/h média das suas hunts salvas
   daquele personagem. Para ficar exato, digite a XP atual da janela Skills do Tibia.
 
 ## Instalar
@@ -110,23 +115,23 @@ tem assinatura digital: clique em **Mais informações → Executar assim mesmo*
 
 ## Usar por cima do Tibia
 
-No fim do menu lateral:
+Em **Configurações › Janela e aparência** (fixar e gadget também têm botão no topo do app):
 
-- **📌 Fixar por cima**: a janela fica na frente do Tibia, mesmo quando você clica no jogo.
+- **Fixar por cima**: a janela fica na frente do Tibia, mesmo quando você clica no jogo.
 - **Transparência**: deixa a janela de 40% a 100% opaca, para ver o jogo por trás.
 
 - **Tamanho**: de 50% a 130% (também **Ctrl + roda do mouse**, ou **Ctrl +** / **Ctrl -** / **Ctrl 0**). Diminui as letras e tudo
   junto, e a tela se reorganiza no espaço que sobrar: é o jeito de deixar o app pequeno como um **gadget** no canto do Tibia.
-- **🗔 Modo gadget**: num clique deixa a janela estreita (340×640), com tamanho 70% e por cima do Tibia, **sem a barra de título do
+- **Modo gadget**: num clique deixa a janela estreita (340×640), com tamanho 70% e por cima do Tibia, **sem a barra de título do
   Windows**: no topo fica só uma faixa fina (arraste por ela para mover a janela) e o **✕** de fechar aparece quando o mouse chega lá.
   Duplo clique na faixa (ou o mesmo botão de novo) volta ao normal.
 
-Diminua a janela e coloque num canto: com menos de ~760 px de largura, o menu vira só ícones (a janela pode ir até 280×320).
+Diminua a janela e coloque num canto: com menos de ~800 px de largura, o menu vira um botão ☰ que abre a lista com tudo (a janela pode ir até 280×320).
 As opções ficam salvas em `preferencias.json`. Funciona com o Tibia em janela ou em tela cheia sem bordas.
 
 ## Rodas (Wheel of Destiny)
 
-Em **Configurações → Minhas rodas** você cadastra cada roda com um nome e o **código do planner** do tibia.com (ou o link
+Em **Personagem › Wheel of Destiny › Minhas rodas** você cadastra cada roda com um nome e o **código do planner** do tibia.com (ou o link
 dele, ex.: `K0Y2AgDP4jAQA`); a primeira letra do código é a vocação. **👁 Ver** mostra a roda desenhada pelo **planner
 oficial da Tibia**: o app baixa os arquivos dele do tibia.com na primeira vez (precisa de internet; ficam em `cache_roda/`,
 no seu PC, e não vão para o GitHub nem para o instalador) e roda tudo numa caixa isolada, sem acesso aos seus arquivos.
@@ -136,7 +141,7 @@ depois.
 
 ## Character Set (equipamento da hunt)
 
-Em **Configurações → Meus sets de equipamento** você monta o conjunto que usa: para cada espaço (capacete, amuleto,
+Em **Personagem › Meus sets** você monta o conjunto que usa: para cada espaço (capacete, amuleto,
 armadura, arma, escudo/spellbook/quiver, calça, botas, anel) escolhe o item numa lista da **TibiaWiki** (com filtro por
 nome e por vocação) e, se o item tiver vaga de embuimento, escolhe quais embuimentos ele leva. Também dá para listar os
 consumíveis (poções etc.). A lista de itens de cada espaço é baixada na primeira vez (precisa de internet) e fica em
@@ -240,7 +245,7 @@ digitado e não manda tecla nenhuma para o jogo. Configuração em `audio_timers
 
 ## Configurações
 
-- **Meus personagens**: adicionar (conferido no tibia.com), usar e remover. A ⚙ do Hunt Analyser abre aqui.
+- **Meus personagens** (menu Personagem): adicionar (conferido no tibia.com), usar e remover. A ⚙ do Hunt Analyser abre aqui.
 - **Tudo por personagem**: o personagem **em uso** manda no que aparece. **Rodas**, **sets** e **timers** são vinculados a um
   personagem (campo `personagem` em `rodas.json`, `sets.json` e `audio_timers.json`): o que você cria já nasce do personagem em uso,
   e ao trocar de personagem só aparece (e só dispara, no caso dos timers) o que é dele. Os que existiam antes do vínculo ficam no grupo
@@ -253,7 +258,7 @@ digitado e não manda tecla nenhuma para o jogo. Configuração em `audio_timers
   (preços, o que já tem, escolhidos), pastas dos prints e fixar por cima/transparência.
   **Restaurar um backup** mostra o que tem no arquivo e, ao confirmar, substitui esses itens (os atuais ficam
   guardados como `<arquivo>.antes-do-backup` na pasta dos dados).
-- **Programa**: versão, procurar atualização agora e abrir a pasta dos dados.
+- **Versão e atualização**: versão, procurar atualização agora e abrir a pasta dos dados.
 
 ## Para desenvolvedores
 

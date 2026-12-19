@@ -69,7 +69,7 @@ const fs=require('fs'),assert=require('assert/strict');
   for(const id of ['page-mensagens','ma-resumo','ma-painel','ma-aviso','ma-atualizar','ma-editor'])assert.equal((index.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id+' existe uma vez');
   assert.ok(!index.includes('id="ma-abrir"'),'sem o botão intermediário antigo');
   assert.ok(!/if \(pagina === 'mensagens'\) \{ if \(typeof maAbrir/.test(index),'o menu não abre mais a janela separada');
-  assert.ok(index.includes("if (pagina === 'mensagens' && window.maPainelCarregar) maPainelCarregar();"),'clicar no menu mostra a página e carrega o painel');
+  assert.ok(fs.readFileSync('web/layout.js','utf8').includes("if (pagina === 'mensagens' && window.maPainelCarregar) maPainelCarregar();"),'clicar no menu mostra a página e carrega o painel');
   assert.ok(index.includes('<script src="mensagem_automatica.js"></script>'));assert.ok(manifest.files.includes('web/mensagem_automatica.js'));
   assert.deepEqual(errors,[]);console.log('Mensagens: menu escondido sem liberação, código errado/certo, Admin reavaliado, gestão com contexto, storage inválido, página sem painel antigo.');
  }finally{await browser.close();}

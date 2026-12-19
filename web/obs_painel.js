@@ -1,4 +1,4 @@
-/* Mirror › Live no OBS: liga o servidor local (obs_live.py) e monta o endereço da Fonte de navegador.
+/* Configurações › Live (Twitch e OBS): liga o servidor local (obs_live.py) e monta o endereço da Fonte de navegador.
    A senha do WebSocket a página pede ao app, que lê do próprio OBS. Só quando o app não acha o OBS (ex.: OBS portátil)
    aparece o campo da senha: ela entra no endereço copiado, depois do # (nenhum servidor recebe), e não é salva. */
 (function () {
@@ -12,7 +12,7 @@
   function desenhar() {
     const r = raiz();
     if (!r || !est) return;
-    r.innerHTML = `<h3 class="sub3" style="margin-top:0">📡 Live no OBS</h3>
+    r.innerHTML = `<h2 class="sub">OBS</h2>
       <p class="dica" style="margin:0 0 8px">Mostra na live tudo o que o app desenha no Tibia: barras de UE e utamo, avisos, brilho e nome dos Mirrors.
         O item de cada Mirror o OBS recorta sozinho da sua Captura de jogo (o Tibia protege a imagem dele de qualquer outra captura).</p>
       <div class="acoes" style="align-items:center"><button class="btn ${est.ligado ? '' : 'btn-primary'}" data-obs="ligar">${est.ligado ? 'Desligar' : 'Ligar a Live no OBS'}</button>
@@ -50,5 +50,5 @@
     (await api().copiar(endereco)) ? toast('Endereço copiado: cole na URL da Fonte de navegador do OBS.') : toast('Não consegui copiar.', true);
   });
   window.addEventListener('pywebviewready', carregar);
-  setInterval(() => { if (raiz() && raiz().offsetParent) carregar(); }, 3000);   // só com a página do Mirror aberta
+  setInterval(() => { if (raiz() && raiz().offsetParent) carregar(); }, 3000);   // só com a página da Live aberta
 })();

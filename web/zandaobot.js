@@ -105,7 +105,7 @@ function zbRender(r) {
       if(!(data.mundos||[]).length)picker.innerHTML='<option value="">Digite o mundo no campo acima</option>';
     }).catch(()=>{if(picker.isConnected)picker.innerHTML='<option value="">Digite o mundo no campo acima</option>';});
     else picker.innerHTML='<option value="">Digite o mundo no campo acima</option>';
-    $('zb-config-world').onclick=()=>{ZB.follow=true;if(typeof irPara==='function')irPara('config');};
+    $('zb-config-world').onclick=()=>{ZB.follow=true;if(typeof irPara==='function')irPara('config','personagens');};
   }
   $('zb-result').querySelectorAll('.zb-sprite img, .zb-news-thumb img').forEach(img=>img.addEventListener('error',()=>{img.hidden=true;img.previousElementSibling.hidden=false;},{once:true}));
   $('zb-result').querySelectorAll('[data-zb-world]').forEach(btn=>btn.onclick=()=>{ZB.follow=false;ZB.world=btn.dataset.zbWorld;zbLoad();});

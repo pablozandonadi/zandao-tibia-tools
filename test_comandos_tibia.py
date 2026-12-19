@@ -299,9 +299,9 @@ class PadroesDoPersonagem(unittest.TestCase):
                 self.assertIsNotNone(self.run_(texto))
 
     def test_sem_personagem_orienta_o_usuario(self):
-        self.assertIn('Configurações', self.run_('char', personagem=''))
+        self.assertIn('Meus personagens', self.run_('char', personagem=''))
         self.assertIn('Informe a guild', self.run_('guild', personagem=''))
-        self.assertIn('Configurações', self.run_('exp', mundo='', personagem=''))
+        self.assertIn('Meus personagens', self.run_('exp', mundo='', personagem=''))
 
 
 def transfer_html(*linhas):

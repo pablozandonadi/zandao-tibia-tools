@@ -133,7 +133,7 @@ def enviar(set_codigo="", roda_codigo=""):
     """Manda o set e/ou a roda para a extensão da live. Devolve {ok, set, roda} ou {ok: False, erro}."""
     d = _ler()
     if not d:
-        return {"ok": False, "erro": "Ligue o Tibia Tudo à sua live primeiro (Configurações › 📺 Live na Twitch).",
+        return {"ok": False, "erro": "Ligue o Tibia Tudo à sua live primeiro (Configurações › Live).",
                 "desligado": True}
     status, r = _pedir(FUNCAO, json_corpo={"acao": "enviar", "codigo": d["codigo"],
                                            "set": set_codigo or None, "roda": roda_codigo or None})

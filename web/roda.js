@@ -589,7 +589,7 @@ function planoBRoda(codigo, motivo) {
       ? `<a class="btn btn-sm" href="${esc(linkRoda(codigo))}" target="_blank" rel="noopener noreferrer">Abrir no planner do tibia.com</a>` : ''}</div>`;
 }
 
-// ---------- cadastro das rodas (Configurações) ----------
+// ---------- cadastro das rodas (Wheel of Destiny › Minhas rodas) ----------
 let RODAS = [];   // rodas cadastradas: [{id, titulo, codigo, vocacao}]
 async function carregarRodas() { RODAS = (await api.roda_listar()) || []; return RODAS; }
 // roda da última hunt desse personagem (valor inicial de uma hunt nova); {} = sem roda
@@ -746,12 +746,12 @@ function htmlRodaHunt() {
   const opcoes = minhas.map((x) => `<option value="${esc(x.id)}" ${sel && sel.id === x.id ? 'selected' : ''}>${esc(x.titulo)} (${esc(x.vocacao)})</option>`).join('');
   const guardada = r && r.codigo && !sel ? `<option value="__hunt" selected>${esc(r.titulo)} (guardada nesta hunt)</option>` : '';
   return `<h3 class="sub3" style="margin-top:18px">Roda (Wheel of Destiny)</h3>
-    <div class="dica perso-desc">Escolha a roda que você usou nesta hunt. Cadastre as suas em Configurações.</div>
+    <div class="dica perso-desc">Escolha a roda que você usou nesta hunt. Cadastre as suas em Wheel of Destiny › Minhas rodas.</div>
     ${r == null ? '<div class="dica" style="margin:0 0 8px">Roda não informada nesta hunt: escolha para marcar, ou <button class="btn btn-sm" data-marcar-vazio="roda">Marcar sem roda</button></div>' : ''}
     <div class="roda-linha"><select id="h-roda-sel">${r == null ? '<option value="" selected disabled>Escolher a roda...</option>' : ''}
       <option value="__nenhuma" ${r && !r.codigo ? 'selected' : ''}>Sem roda</option>${opcoes}${guardada}</select>
       ${r && r.codigo ? '<button class="btn btn-sm" data-roda-hunt-ver>👁 Ver a roda</button>' : ''}
-      ${minhas.length ? '' : `<span class="dica">Nenhuma roda de ${esc(dono || 'personagem')}: cadastre em Configurações${semDono(RODAS).length ? ' ou vincule as antigas a ele' : ''}.</span>`}</div>
+      ${minhas.length ? '' : `<span class="dica">Nenhuma roda de ${esc(dono || 'personagem')}: cadastre em Wheel of Destiny › Minhas rodas${semDono(RODAS).length ? ' ou vincule as antigas a ele' : ''}.</span>`}</div>
     <div id="h-roda-view" style="margin-top:10px"></div>`;
 }
 $('h-res').addEventListener('change', (e) => {

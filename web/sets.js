@@ -1,5 +1,5 @@
 // Character Sets: o set é uma "foto" no layout do inventário do Tibia (espaços vazios até você escolher o item).
-// Cadastro em Configurações, escolha na hunt e janela "Ver set".
+// Cadastro em Personagem › Meus sets, escolha na hunt e janela "Ver set".
 // Depende de index.html: $, esc, toast, api, H, escolher, redesenharPerso. Carregado depois do roda.js.
 
 // posição de cada espaço na foto: [coluna, linha]
@@ -137,7 +137,7 @@ function abrirVistaSet(s) {
 $('set-vista-fechar').addEventListener('click', () => { $('modal-set').style.display = 'none'; });
 $('modal-set').addEventListener('click', (e) => { if (e.target === $('modal-set')) $('modal-set').style.display = 'none'; });
 
-// ---------- Configurações: lista e editor ----------
+// ---------- Meus sets: lista e editor ----------
 let SETED = null;   // set em edição: {id|null, titulo, itens, consumiveis, voc, sel}
 const qtdItens = (s) => Object.keys(s.itens || {}).length;
 const linhaSetCfg = (s) => `<div class="roda-nome"><b>${esc(s.titulo)}</b> ${s.voc ? `<span class="chip chip-neutro">${nomeVoc(s.voc)}</span>` : ''} <span class="chip chip-neutro">${qtdItens(s)} ite${qtdItens(s) === 1 ? 'm' : 'ns'}</span></div>
@@ -511,12 +511,12 @@ function htmlSetHunt() {
   const opcoes = meus.map((x) => `<option value="${esc(x.id)}" ${sel && sel.id === x.id ? 'selected' : ''}>${esc(x.titulo)}</option>`).join('');
   const guardado = s && s.itens && !sel ? `<option value="__hunt" selected>${esc(s.titulo)} (guardado nesta hunt)</option>` : '';
   return `<h3 class="sub3" style="margin-top:18px">Set de equipamento</h3>
-    <div class="dica perso-desc">Escolha o conjunto de itens e embuimentos que você usou nesta hunt. Cadastre os seus em Configurações.</div>
+    <div class="dica perso-desc">Escolha o conjunto de itens e embuimentos que você usou nesta hunt. Cadastre os seus em Personagem › Meus sets.</div>
     ${s == null ? '<div class="dica" style="margin:0 0 8px">Set não informado nesta hunt: escolha para marcar, ou <button class="btn btn-sm" data-marcar-vazio="set">Marcar sem set</button></div>' : ''}
     <div class="roda-linha"><select id="h-set-sel">${s == null ? '<option value="" selected disabled>Escolher o set...</option>' : ''}
       <option value="__nenhum" ${s && !s.itens ? 'selected' : ''}>Sem set</option>${opcoes}${guardado}</select>
       ${s && s.itens ? '<button class="btn btn-sm" data-set-hunt-ver>👁 Ver o set</button>' : ''}
-      ${meus.length ? '' : `<span class="dica">Nenhum set de ${esc(dono || 'personagem')}: cadastre em Configurações${semDono(SETS).length ? ' ou vincule os antigos a ele' : ''}.</span>`}</div>
+      ${meus.length ? '' : `<span class="dica">Nenhum set de ${esc(dono || 'personagem')}: cadastre em Personagem › Meus sets${semDono(SETS).length ? ' ou vincule os antigos a ele' : ''}.</span>`}</div>
     ${s && s.itens ? `<div class="set-hunt-foto">${htmlFotoSet(s, { mini: true })}</div>` : ''}
     ${htmlPosturaHunt()}
     ${htmlSkillsHunt()}

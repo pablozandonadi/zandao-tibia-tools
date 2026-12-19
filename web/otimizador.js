@@ -366,14 +366,15 @@ function wodAba(aba) {
   document.querySelectorAll('[data-wod-aba]').forEach((x) => x.classList.toggle('on', x.dataset.wodAba === aba));
   $('wod-aba-planner').style.display = aba === 'planner' ? '' : 'none';
   $('wod-aba-otimizador').style.display = aba === 'otimizador' ? '' : 'none';
+  $('cfg-rodas').style.display = aba === 'rodas' ? '' : 'none';
   try { localStorage.setItem('zt-wod-aba', aba); } catch (e) { /* só conveniência */ }
-  if (aba === 'otimizador') abrirOtimizador(); else abrirWod();
+  if (aba === 'otimizador') abrirOtimizador(); else if (aba === 'rodas') montarRodasConfig(); else abrirWod();
 }
 $('wod-abas').addEventListener('click', (e) => { const a = e.target.closest('[data-wod-aba]'); if (a) wodAba(a.dataset.wodAba); });
 $('wod-abas').addEventListener('keydown', (e) => { const a = e.target.closest('[data-wod-aba]'); if (a && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); wodAba(a.dataset.wodAba); } });
 // ao entrar no menu: volta na última aba usada
 function wodAbrirMenu() {
   let aba = 'planner';
-  try { aba = localStorage.getItem('zt-wod-aba') === 'otimizador' ? 'otimizador' : 'planner'; } catch (e) { /* padrão */ }
+  try { const a = localStorage.getItem('zt-wod-aba'); if (['otimizador', 'rodas'].includes(a)) aba = a; } catch (e) { /* padrão */ }
   wodAba(aba);
 }

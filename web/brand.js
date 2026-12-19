@@ -1,8 +1,5 @@
 (() => {
 const init = () => {
- const dialog=document.getElementById('apoio-dialog');
- document.getElementById('cafe-apoio').addEventListener('click',()=>dialog.showModal());
- document.getElementById('apoio-fechar').addEventListener('click',()=>dialog.close());
  const status=document.getElementById('apoio-status');
  document.getElementById('apoio-copiar').addEventListener('click',async()=>{
   const field=document.getElementById('apoio-pix');

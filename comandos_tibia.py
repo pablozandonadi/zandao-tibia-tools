@@ -30,7 +30,7 @@ def _arg_ok(rest):
     """Argumento com cara de nome (até 3 palavras, sem pergunta). Frase para a IA não vira comando."""
     palavras = rest.split()
     return bool(NOME.fullmatch(rest)) and len(palavras) <= 3 and not any(p.casefold() in PALAVRAS_DE_FRASE for p in palavras)
-SEM_PERSONAGEM = 'Cadastre e escolha um personagem em Configurações, ou use: '
+SEM_PERSONAGEM = 'Cadastre e escolha um personagem em Personagem › Meus personagens, ou use: '
 VOCACOES = ('Knight', 'Paladin', 'Sorcerer', 'Druid', 'Monk')
 BRT = timezone(timedelta(hours=-3))
 RANKING = 'https://guildstats.eu/top-experience?world={}&time=0'  # time=0 é "Yesterday"; só traz o top 500 do mundo

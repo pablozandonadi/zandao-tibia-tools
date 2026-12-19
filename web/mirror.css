@@ -4,12 +4,12 @@
 .mirror-head h1 { margin:0 0 5px; font-family:var(--font-display); font-size:1.8rem; }
 .mirror-head p,.mirror-foot,.mirror-geometry,.mirror-create span,.mirror-crop-footer span { color:var(--muted,#9ca3af); font-size:.85rem; line-height:1.6; }
 .mirror-head p { margin:0; }
-.mirror-character { border:2px solid var(--ink); border-radius:20px; padding:8px 14px; background:var(--surface); font-weight:700; }
+.mirror-character { border: 1px solid var(--borda); border-radius:20px; padding:8px 14px; background:var(--surface); font-weight:700; }
 .mirror-notice { padding:12px 16px; background:var(--surface-2); border-left:4px solid var(--accent); border-radius:7px; margin-bottom:20px; line-height:1.6; }
 .mirror-config .mirror-row + .mirror-row { margin-top:16px; }
 .mirror-grow { flex:1; min-width:180px; }
 .mirror-field { display:flex; flex-direction:column; gap:7px; font-size:.8rem; font-weight:700; }
-#mirror-root select,#mirror-root input[type=number],#mirror-root input[type=text] { padding:9px 10px; background:var(--surface-2); color:var(--ink); border:2px solid var(--ink); border-radius:7px; min-width:0; width:100%; box-sizing:border-box; font:inherit; }
+#mirror-root select,#mirror-root input[type=number],#mirror-root input[type=text] { padding:9px 10px; background:var(--surface-2); color:var(--ink); border: 1px solid var(--borda); border-radius:7px; min-width:0; width:100%; box-sizing:border-box; font:inherit; }
 #mirror-root input:focus,#mirror-root select:focus { outline:2px solid var(--accent); outline-offset:2px; }
 #mirror-root input:disabled,#mirror-root select:disabled { opacity:.5; }
 .mirror-create { margin:24px 0; }
@@ -18,7 +18,7 @@
 .mirror-list-head small { display:inline-block; padding:3px 8px; border-radius:12px; background:var(--surface); margin-left:5px; }
 .mirror-crops { display:grid; grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); gap:18px; }
 .mirror-crops .card + .card { margin-top:0; }
-.mirror-crop { box-shadow:4px 4px 0 var(--ink); }
+.mirror-crop { }
 .mirror-sample { width:48px; height:48px; margin:8px 16px; background:var(--surface-2); border:1px solid var(--mirror-color); display:grid; place-items:center; border-radius:3px; flex-shrink:0; }
 .mirror-sample span { opacity:.6; font-family:var(--font-mono); font-size:.7rem; }
 .mirror-sample[data-glow=off] { border-color:var(--muted,#9ca3af); }

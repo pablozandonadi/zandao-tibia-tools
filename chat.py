@@ -11,7 +11,7 @@ from voice import device_id
 from voice.remote_ai_client import RemoteAIClient, RemoteAIError, load_settings, utf16_length, truncate_utf16
 
 FORA_DO_ESCOPO = 'Posso ajudar só com o Tibia e contas do jogo (gold, TC, stamina, shared), além das ferramentas do Tibia Tudo.'
-SEM_ACESSO = 'Para conversar com a IA, ative o acesso online em Configurações. Os comandos do canal Help funcionam sem isso.'
+SEM_ACESSO = 'Para conversar com a IA, ative o acesso online em Configurações › IA do chat. Os comandos do canal Help funcionam sem isso.'
 IA_INDISPONIVEL = 'Não consegui falar com a IA agora. Os comandos do canal Help continuam funcionando.'
 NAO_ENTENDI = 'Não entendi. Tente um dos comandos do canal Help.'
 TEXTO_INVALIDO = 'Escreva uma mensagem de até 500 caracteres.'
@@ -141,7 +141,7 @@ class Chat:
                 return self._fim(texto, erro_local, NADA, 'erro', geracao, registrar=permitir_ia)
             mensagem = IA_INDISPONIVEL
             if isinstance(error, RemoteAIError) and error.status == 401:
-                mensagem = 'Código de acesso recusado. Confira em Configurações.'
+                mensagem = 'Código de acesso recusado. Confira em Configurações › IA do chat.'
             elif isinstance(error, RemoteAIError) and error.status in (403, 429):
                 mensagem = str(error)
             return self._fim(texto, mensagem, NADA, 'erro', geracao, registrar=permitir_ia)

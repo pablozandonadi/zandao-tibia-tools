@@ -85,7 +85,7 @@
   function render() {
     if (erroCarga) {
       root.innerHTML = `<h1 class="titulo">Serviceiro</h1><div class="card calmo"><b>${esc(erroCarga)}</b>
-        <p class="dica">Nada foi apagado. Dá para restaurar um backup em Configurações.</p></div>`;
+        <p class="dica">Nada foi apagado. Dá para restaurar um backup em Configurações › Backup.</p></div>`;
       return;
     }
     if (!D) { root.innerHTML = '<div class="vazio">Carregando…</div>'; return; }
@@ -464,7 +464,7 @@
   const meuChar = (nome) => (meusChars || []).find((p) => p.nome.toLowerCase() === String(nome || '').trim().toLowerCase());
   function meusCharsHtml(c) {
     if (meusChars === null) return '<div class="sv-meus"><span class="dica">Buscando seus personagens salvos…</span></div>';
-    if (!meusChars.length) return '<div class="sv-meus"><span class="dica">Nenhum personagem salvo. Cadastre em Configurações › Meus personagens e ele aparece aqui.</span></div>';
+    if (!meusChars.length) return '<div class="sv-meus"><span class="dica">Nenhum personagem salvo. Cadastre em Personagem › Meus personagens e ele aparece aqui.</span></div>';
     const tem = new Set(c.chars.map((x) => (x.nome || '').toLowerCase()));
     return `<div class="sv-meus"><span class="dica">Dos seus personagens salvos:</span>${meusChars.map((p, i) => {
       const ja = tem.has(p.nome.toLowerCase());

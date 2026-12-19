@@ -1,11 +1,11 @@
 /* Serviceiro (web/servicos.js): mesma linguagem do app — escuro, bordas grossas, sombra deslocada. */
 #page-servicos input[type=date], #page-servicos input[type=time], #page-servicos select, #page-servicos textarea,
 .sv-dlg input[type=date], .sv-dlg input[type=time], .sv-dlg select, .sv-dlg textarea {
-  background: var(--surface); color: var(--ink); border: 2.5px solid var(--ink); border-radius: 8px; padding: 7px 10px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--borda); border-radius: 8px; padding: 7px 10px;
   font-family: var(--font-body); font-size: .85rem; outline: none; color-scheme: dark; width: 100%; }
 #page-servicos textarea, .sv-dlg textarea { font-family: var(--font-mono); font-size: .78rem; resize: vertical; }
 #page-servicos select:focus, #page-servicos textarea:focus, .sv-dlg input:focus, .sv-dlg select:focus, .sv-dlg textarea:focus {
-  border-color: var(--accent); box-shadow: 3px 3px 0 var(--accent); }
+  border-color: var(--accent); }
 .sv-dlg input[type=text] { padding: 7px 10px; }
 .sv-dlg input[readonly] { color: var(--ink-dim); border-style: dashed; }
 
@@ -22,8 +22,8 @@
 
 /* números do topo do painel */
 .sv-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
-.sv-tile { background: var(--surface); border: 2.5px solid var(--ink); border-radius: 12px; padding: 12px 14px; box-shadow: 4px 4px 0 var(--ink); }
-.sv-tile-areceber { box-shadow: 4px 4px 0 var(--accent-2); }
+.sv-tile { background: var(--surface); border: 1px solid var(--borda); border-radius: 12px; padding: 12px 14px; }
+.sv-tile-areceber { }
 .sv-rot { font-size: .72rem; font-weight: 700; color: var(--ink-dim); }
 .sv-val { font-family: var(--font-display); font-size: 1.45rem; margin-top: 2px; }
 .sv-sub { font-family: var(--font-mono); font-size: .7rem; color: var(--ink-dim); }
@@ -56,7 +56,7 @@
 .sv-col.on { fill: #ff8a63; }
 .sv-alvo { fill: transparent; }
 .sv-tip { position: absolute; display: none; pointer-events: none; transform: translate(-50%, -100%); margin-top: -10px; white-space: nowrap;
-  background: var(--surface-2); border: 2px solid var(--ink); border-radius: 8px; padding: 5px 9px; font-size: .76rem; z-index: 3; }
+  background: var(--surface-2); border: 1px solid var(--borda); border-radius: 8px; padding: 5px 9px; font-size: .76rem; z-index: 3; }
 .sv-tip b { font-family: var(--font-mono); }
 
 /* tabela (planilha) */
@@ -71,12 +71,12 @@
 /* agenda da semana */
 .sv-semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 1000px) { .sv-semana { grid-template-columns: 1fr; } }
-.sv-dia { background: var(--surface); border: 2px solid var(--ink-dim); border-radius: 10px; padding: 8px; min-height: 160px; display: flex; flex-direction: column; gap: 6px; }
-.sv-dia.sv-hoje { border-color: var(--accent); box-shadow: 3px 3px 0 var(--accent); }
+.sv-dia { background: var(--surface); border: 1px solid var(--borda); border-radius: 10px; padding: 8px; min-height: 160px; display: flex; flex-direction: column; gap: 6px; }
+.sv-dia.sv-hoje { border-color: var(--accent); }
 .sv-dia-topo { display: flex; justify-content: space-between; align-items: center; font-size: .8rem; }
 .sv-dia-topo .btn { padding: 2px 8px; }
 .sv-dia-total { font-family: var(--font-mono); font-size: .68rem; color: var(--ink-dim); }
-.sv-ag { display: flex; flex-direction: column; gap: 2px; text-align: left; background: var(--surface-2); color: var(--ink); border: 2px solid var(--ink-dim);
+.sv-ag { display: flex; flex-direction: column; gap: 2px; text-align: left; background: var(--surface-2); color: var(--ink); border: 1px solid var(--borda);
   border-left-width: 5px; border-radius: 8px; padding: 6px 8px; font: inherit; font-size: .78rem; cursor: pointer; }
 .sv-ag:hover { border-color: var(--ink); }
 .sv-ag b { font-family: var(--font-mono); font-size: .78rem; }
@@ -106,11 +106,11 @@
 #sv-abrir textarea { width: 100%; margin: 4px 0 10px; }
 #sv-abrir { margin-top: 14px; }
 .sv-frame-caixa { margin-top: 14px; }
-.sv-frame { width: 100%; height: 640px; border: 2.5px solid var(--ink); border-radius: 12px; background: #14171c; }
+.sv-frame { width: 100%; height: 640px; border: 1px solid var(--borda); border-radius: 12px; background: #14171c; }
 
 /* janelas de edição */
-.sv-dlg { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 40px); background: var(--bg); color: var(--ink); border: 2.5px solid var(--ink);
-  border-radius: 14px; box-shadow: 6px 6px 0 var(--accent); padding: 18px 20px; font-family: var(--font-body); }
+.sv-dlg { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 40px); background: var(--bg); color: var(--ink); border: 1px solid var(--borda);
+  border-radius: 14px; padding: 18px 20px; font-family: var(--font-body); }
 .sv-dlg::backdrop { background: rgba(8, 9, 12, .72); }
 .sv-dlg .sv-form { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .sv-dlg-topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
@@ -124,7 +124,7 @@
 .sv-hunt .btn { margin-left: auto; padding: 2px 8px; }
 .sv-hist { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; margin-top: 10px; }
 .sv-hist-item { display: grid; grid-template-columns: 1.4fr 1fr 1fr .6fr .8fr .6fr; gap: 8px; align-items: center; text-align: left; background: var(--surface);
-  color: var(--ink); border: 2px solid var(--ink-dim); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: .76rem; cursor: pointer; }
+  color: var(--ink); border: 1px solid var(--borda); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: .76rem; cursor: pointer; }
 .sv-hist-item:hover:not(:disabled) { border-color: var(--accent); }
 .sv-hist-item:disabled { opacity: .45; cursor: default; }
 .sv-hist-item.sv-mesmo { border-color: var(--accent-2); }
@@ -139,6 +139,6 @@
 @media (max-width: 640px) { .sv-char-ed { grid-template-columns: 1fr 1fr; } .sv-hist-item { grid-template-columns: 1fr 1fr; } }
 .sv-pix-previa { display: flex; gap: 14px; align-items: flex-start; margin-top: 10px; font-size: .85rem; }
 .sv-pix-previa:empty { display: none; }
-.sv-qr { width: 150px; flex: none; background: #fff; border: 2.5px solid var(--ink); border-radius: 10px; padding: 3px; line-height: 0; }
+.sv-qr { width: 150px; flex: none; background: #fff; border: 1px solid var(--borda); border-radius: 10px; padding: 3px; line-height: 0; }
 .sv-qr svg { width: 100%; height: auto; display: block; }
 .sv-pix-previa code { font-family: var(--font-mono); overflow-wrap: anywhere; }

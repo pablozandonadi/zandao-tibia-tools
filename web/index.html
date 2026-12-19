@@ -14,59 +14,21 @@
     --bg: #14171c; --surface: #1b1f26; --surface-2: #0f1115;
     --ink: #f3efe6; --ink-dim: #9aa1b0;
     --accent: #ff6b3d; --accent-2: #ffb703;
+    --linha: #2b313b; --borda: #4a5261;
     --good: #3ecf8e; --bad: #ff6b6b;
     --font-display: 'Archivo Black', 'Arial Black', sans-serif;
     --font-body: 'Work Sans', system-ui, sans-serif;
     --font-mono: 'Space Mono', 'Consolas', monospace;
   }
   * { box-sizing: border-box; -webkit-user-select: text; user-select: text; }
-  .sidebar, .sidebar * { -webkit-user-select: none !important; user-select: none !important; }
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); overflow: hidden; font-size: 14px; }
   .app { display: flex; height: 100%; }
 
-  /* ---- menu lateral (igual ao Radar) ---- */
-  .sidebar { width: 230px; flex: 0 0 230px; background: var(--surface-2); border-right: 3px solid var(--ink);
-    padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
-  .brand { font-family: var(--font-display); color: var(--accent); font-size: 1.1rem; line-height: 1.25; margin: 4px 4px 18px; }
-  .brand span { color: var(--ink); }
-  .nav-item { font-weight: 700; font-size: 0.85rem; padding: 10px 12px; border: 3px solid transparent; border-radius: 8px; cursor: pointer; user-select: text; }
-  .nav-item.active { background: var(--accent); color: #1a1108; border-color: var(--ink); box-shadow: 4px 4px 0 var(--ink); }
-  .nav-item:not(.active):hover { border-color: var(--ink-dim); }
-  @keyframes entradaLateral { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
-  .nav-item { animation: entradaLateral .35s ease both; }
-  .nav-item:nth-child(3) { animation-delay: .04s; }
-  .nav-item:nth-child(4) { animation-delay: .08s; }
-  .nav-item:nth-child(5) { animation-delay: .12s; }
-  .nav-item:nth-child(6) { animation-delay: .16s; }
-  .nav-item:nth-child(7) { animation-delay: .2s; }
-  .nav-item:nth-child(8) { animation-delay: .24s; }
-  .nav-item:nth-child(9) { animation-delay: .28s; }
-  .nav-item:nth-child(10) { animation-delay: .32s; }
   .lista-backup { margin: 6px 0 12px; padding-left: 20px; font-size: .84rem; color: var(--ink-dim); line-height: 1.6; }
   .lista-backup b { color: var(--ink); }
-  .assinatura { font-size: .7rem; color: var(--ink-dim); line-height: 1.4; padding: 0 6px; margin-top: 14px; }
-
-  /* ---- fixar por cima + transparência ---- */
-  .sobrepor { margin-top: auto; padding: 12px 8px 4px; border-top: 3px solid rgba(243,239,230,.25); display: flex; flex-direction: column; gap: 10px; }
-  .pino { font-family: var(--font-body); font-weight: 700; font-size: .8rem; color: var(--ink-dim); background: var(--surface);
-    border: 2.5px solid var(--ink-dim); border-radius: 9px; padding: 8px 10px; cursor: pointer; text-align: left; }
-  .pino:hover { border-color: var(--ink); color: var(--ink); }
-  .pino.on { background: var(--accent-2); color: #1d1500; border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
-  .sobrepor .campo-label { margin: 0; display: flex; justify-content: space-between; }
-  .sobrepor .campo-label b { color: var(--ink); font-family: var(--font-mono); }
   input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; margin: 0; }
 
-  /* janela estreita (ex.: fixada num canto em cima do Tibia): menu vira só ícones */
   @media (max-width: 760px) {
-    .sidebar { width: 62px; flex-basis: 62px; padding: 14px 7px; align-items: stretch; }
-    .sidebar .txt, .brand span, .assinatura { display: none; }
-    .brand { font-size: 1.2rem; text-align: center; margin: 0 0 12px; }
-    .brand br { display: none; }
-    .nav-item { text-align: center; padding: 9px 0; font-size: 1.05rem; }
-    .sobrepor { padding: 10px 0 0; align-items: center; }
-    .pino { text-align: center; font-size: 1rem; padding: 7px 0; width: 100%; }
-    .sobrepor .campo-label { justify-content: center; font-size: .62rem; }
-    .sobrepor input[type=range] { writing-mode: vertical-lr; direction: rtl; height: 110px; width: 22px; }   /* só os da barra lateral ficam na vertical */
     .content { padding: 14px 12px; }
     .vars { grid-template-columns: 1fr 1fr; gap: 10px; }
     .grid-emb { grid-template-columns: minmax(0, 1fr); }
@@ -84,61 +46,64 @@
 
   /* ---- controles ---- */
   .btn { font-family: var(--font-body); font-weight: 700; font-size: 0.8rem; color: var(--ink); background: var(--surface);
-    border: 2.5px solid var(--ink); border-radius: 9px; padding: 8px 14px; box-shadow: 3px 3px 0 var(--ink);
-    cursor: pointer; transition: transform .08s, box-shadow .08s; }
-  .btn:hover:not(:disabled) { transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--ink); }
-  .btn:active:not(:disabled) { transform: translate(2px,2px); box-shadow: 1px 1px 0 var(--ink); }
+    border: 1px solid var(--borda); border-radius: 9px; padding: 9px 14px; cursor: pointer; text-decoration: none; transition: border-color .12s, background .12s; }
+  .btn:hover:not(:disabled) { border-color: var(--ink); background: #232833; }
+  .btn:active:not(:disabled) { background: var(--surface-2); }
   .btn:disabled { opacity: .45; cursor: default; }
-  .btn-primary { background: var(--accent); color: #1a1108; }
-  .btn-danger { background: var(--bad); color: #2a0e0e; }
-  .btn-sm { padding: 6px 10px; font-size: .72rem; box-shadow: 2px 2px 0 var(--ink); }
-  input[type=text] { background: var(--surface); color: var(--ink); border: 2.5px solid var(--ink); border-radius: 8px;
+  .btn-sm { padding: 6px 11px; font-size: .74rem; }
+  /* a sombra deslocada, marca do app, fica só no botão principal de cada tela */
+  .btn-primary { background: var(--accent); color: #1a1108; border: 2px solid var(--ink); padding: 8px 14px; box-shadow: 3px 3px 0 var(--ink); transition: transform .08s, box-shadow .08s; }
+  .btn-primary.btn-sm { padding: 5px 11px; box-shadow: 2px 2px 0 var(--ink); }
+  .btn-primary:hover:not(:disabled) { background: #ff7d54; transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--ink); }
+  .btn-primary:active:not(:disabled) { background: var(--accent); transform: translate(2px,2px); box-shadow: 1px 1px 0 var(--ink); }
+  .btn-danger { color: var(--bad); border-color: rgba(255,107,107,.45); }
+  .btn-danger:hover:not(:disabled) { background: var(--bad); border-color: var(--bad); color: #2a0e0e; }
+  input[type=text] { background: var(--surface); color: var(--ink); border: 1px solid var(--borda); border-radius: 8px;
     padding: 8px 11px; font-family: var(--font-body); font-size: .85rem; outline: none; width: 100%; }
-  input[type=text]:focus { border-color: var(--accent); box-shadow: 3px 3px 0 var(--accent); }
+  input[type=text]:focus { border-color: var(--accent); }
   input.num { font-family: var(--font-mono); text-align: right; padding: 6px 9px; font-size: .82rem; }
   label.campo-label { display: block; font-size: .72rem; font-weight: 700; color: var(--ink-dim); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 5px; }
   .check { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: .85rem; cursor: pointer; user-select: text; }
   .check input { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
 
-  .chip { font-family: var(--font-mono); font-weight: 700; font-size: .7rem; padding: 4px 9px; border: 2px solid var(--ink); border-radius: 999px; white-space: nowrap; }
+  .chip { font-family: var(--font-mono); font-weight: 700; font-size: .7rem; padding: 4px 9px; border: 1px solid var(--borda); border-radius: 999px; white-space: nowrap; }
   .chip-good { background: var(--good); color: #062b19; }
   .chip-bad { background: var(--bad); color: #2a0e0e; }
   .chip-neutro { background: var(--surface-2); color: var(--ink-dim); }
 
-  .card { background: var(--surface); border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: 5px 5px 0 var(--accent); padding: 14px 16px; }
+  .card { background: var(--surface); border: 1px solid var(--linha); border-radius: 12px; padding: 16px 18px; }
   .card + .card { margin-top: 14px; }
-  .card.calmo { box-shadow: 4px 4px 0 var(--ink); }
 
   /* ---- embuimentos ---- */
   .vars { display: grid; grid-template-columns: repeat(3, minmax(130px, 180px)) 1fr; gap: 14px; align-items: end; }
   .grid-emb { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(380px, 1.15fr); gap: 20px; margin-top: 18px; align-items: start; }
   @media (max-width: 1100px) { .grid-emb { grid-template-columns: 1fr; } .vars { grid-template-columns: 1fr 1fr; } }
   .coluna-resultado { position: sticky; top: 0; }
-  .coluna-resultado .card { max-height: calc(100vh - 48px); overflow-y: auto; }
+  .coluna-resultado .card { max-height: calc(100vh - 146px); overflow-y: auto; }
   @media (max-width: 1100px) { .coluna-resultado { position: static; } .coluna-resultado .card { max-height: none; } }
 
   .grupo-label { font-size: .68rem; font-weight: 700; letter-spacing: .08em; color: var(--ink-dim); text-transform: uppercase; margin: 12px 0 6px; }
   .grupo-label:first-child { margin-top: 0; }
   .pilulas { display: flex; flex-wrap: wrap; gap: 7px; }
-  .pilula { font-weight: 700; font-size: .78rem; padding: 6px 11px; border: 2px solid var(--ink-dim); border-radius: 999px; cursor: pointer;
+  .pilula { font-weight: 700; font-size: .78rem; padding: 6px 11px; border: 1px solid var(--borda); border-radius: 999px; cursor: pointer;
     color: var(--ink-dim); user-select: text; transition: transform .08s; }
   .pilula:hover { border-color: var(--ink); color: var(--ink); }
-  .pilula.on { background: var(--accent-2); color: #1d1500; border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); }
-  .pilula.on:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 var(--ink); }
+  .pilula.on { background: var(--accent-2); color: #1d1500; border-color: var(--ink); }
+  .pilula.on:active { transform: translate(1px,1px); }
   .pilula small { font-weight: 500; opacity: .75; }
 
   .escolhidos { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-bottom: 12px; }
   .escolhidos .grupo-label { margin: 0 4px 0 0; }
   .escolhidos .pilula b { margin-left: 3px; }
-  .grupo { border: 2.5px solid var(--ink-dim); border-radius: 10px; margin-top: 8px; overflow: hidden; }
-  .grupo.aberto { border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+  .grupo { border: 1px solid var(--borda); border-radius: 10px; margin-top: 8px; overflow: hidden; }
+  .grupo.aberto { border-color: var(--ink); }
   .grupo-cab { display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; user-select: text; background: var(--surface-2); }
   .grupo-cab:hover { background: #161a20; }
   .grupo-cab .seta { color: var(--accent); font-size: .8rem; transition: transform .15s; }
   .grupo.aberto .seta { transform: rotate(90deg); }
   .grupo-nome { flex: 1; font-weight: 800; font-size: .86rem; }
   .grupo-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 8px; padding: 8px 10px 10px;
-    border-top: 2px solid rgba(243,239,230,.15); animation: entradaPagina .18s ease both; }
+    border-top: 1px solid var(--linha); animation: entradaPagina .18s ease both; }
   .linha-imb { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
   .linha-imb:hover { background: var(--surface-2); }
   .linha-imb input { width: 17px; height: 17px; accent-color: var(--accent-2); cursor: pointer; flex: none; }
@@ -154,13 +119,13 @@
   .tabela-itens td.qtd { font-family: var(--font-mono); color: var(--ink-dim); font-size: .78rem; text-align: right; width: 42px; }
   .tabela-itens td.preco { width: 120px; }
   .tabela-itens td.tenho { width: 72px; }
-  .copiar-nome { font-size: .78rem; line-height: 1; background: var(--surface-2); border: 2px solid var(--ink-dim); border-radius: 6px;
+  .copiar-nome { font-size: .78rem; line-height: 1; background: var(--surface-2); border: 1px solid var(--borda); border-radius: 6px;
     padding: 3px 4px; margin-right: 7px; cursor: pointer; vertical-align: middle; transition: transform .08s, border-color .1s; }
   .copiar-nome:hover { border-color: var(--accent); transform: translate(-1px,-1px); }
   .copiar-nome:active { transform: translate(1px,1px); }
   .copiar-nome.ok { background: var(--good); border-color: var(--ink); }
   .tabela-itens td.nome { white-space: nowrap; }
-  .tabela-itens tr.linha-scroll td { border-top: 2px dashed rgba(243,239,230,.18); padding-top: 8px; }
+  .tabela-itens tr.linha-scroll td { border-top: 1px dashed var(--linha); padding-top: 8px; }
   .tabela-itens tr.linha-scroll td.nome { font-style: italic; color: var(--accent-2); }
   .card-titulo { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
   .card-titulo b { font-size: .95rem; }
@@ -168,9 +133,9 @@
   .falta { background: rgba(255,107,107,.1); border: 2px solid var(--bad); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: .8rem; }
   .falta b { color: var(--bad); }
   .falta ul { margin: 6px 0 0; padding-left: 18px; color: var(--ink-dim); }
-  .res-imb + .res-imb { margin-top: 16px; padding-top: 14px; border-top: 2px dashed rgba(243,239,230,.18); }
+  .res-imb + .res-imb { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--linha); }
   .res-imb .nome { font-weight: 800; font-size: .95rem; margin-bottom: 7px; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-  .faca { background: var(--good); color: #062b19; border: 2.5px solid var(--ink); border-radius: 10px; padding: 9px 12px; font-weight: 700; font-size: .85rem; box-shadow: 3px 3px 0 var(--ink); margin-bottom: 9px; }
+  .faca { background: var(--good); color: #062b19; border: 1px solid var(--borda); border-radius: 10px; padding: 9px 12px; font-weight: 700; font-size: .85rem; margin-bottom: 9px; }
   .faca.sem { background: var(--surface-2); color: var(--ink-dim); }
   .rota { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 2px; font-size: .84rem; }
   .rota .valor { font-family: var(--font-mono); font-weight: 700; }
@@ -186,19 +151,19 @@
   .vazio { color: var(--ink-dim); padding: 24px 0; text-align: center; }
 
   /* ---- prints ---- */
-  #page-prints input[type=number], #page-prints input[type=time] {border:2px solid var(--ink-dim);border-radius:8px;outline:none;color-scheme:dark}
+  #page-prints input[type=number], #page-prints input[type=time] {border: 1px solid var(--borda);border-radius:8px;outline:none;color-scheme:dark}
   #page-prints input[type=number]:focus, #page-prints input[type=time]:focus {border-color:var(--accent)}
   .linha-pasta { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
   .linha-pasta input { flex: 1; }
-  .segmentado { display: inline-flex; border: 2.5px solid var(--ink); border-radius: 10px; overflow: hidden; box-shadow: 3px 3px 0 var(--ink); }
+  .segmentado { display: inline-flex; border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; }
   .segmentado button { font-family: var(--font-body); font-weight: 700; font-size: .78rem; background: var(--surface); color: var(--ink-dim); border: none; padding: 8px 14px; cursor: pointer; }
-  .segmentado button + button { border-left: 2.5px solid var(--ink); }
+  .segmentado button + button { border-left: 1px solid var(--borda); }
   .segmentado button.on { background: var(--accent); color: #1a1108; }
   .opcoes { display: flex; flex-wrap: wrap; gap: 22px; align-items: center; margin: 4px 0 18px; }
   .acoes { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-  .log { background: var(--surface-2); border: 2.5px solid var(--ink); border-radius: 12px; padding: 12px 14px; margin-top: 16px;
+  .log { background: var(--surface-2); border: 1px solid var(--borda); border-radius: 12px; padding: 12px 14px; margin-top: 16px;
     font-family: var(--font-mono); font-size: .74rem; color: var(--ink-dim); height: 330px; overflow: auto; white-space: pre; }
-  .barra { height: 8px; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; margin-top: 14px; background: var(--surface-2); visibility: hidden; }
+  .barra { height: 8px; border: 1px solid var(--borda); border-radius: 999px; overflow: hidden; margin-top: 14px; background: var(--surface-2); visibility: hidden; }
   .barra.on { visibility: visible; }
   .barra i { display: block; height: 100%; width: 35%; background: var(--accent); animation: vaivem 1.1s ease-in-out infinite alternate; }
   @keyframes vaivem { from { margin-left: 0; } to { margin-left: 65%; } }
@@ -206,8 +171,8 @@
   p.texto { font-size: .88rem; line-height: 1.55; color: var(--ink-dim); max-width: 640px; margin: 0 0 14px; }
   p.texto b { color: var(--ink); }
 
-  .toast { position: fixed; right: 22px; bottom: 22px; background: var(--good); color: #062b19; border: 2.5px solid var(--ink);
-    border-radius: 10px; padding: 10px 16px; font-weight: 700; box-shadow: 4px 4px 0 var(--ink); opacity: 0; transform: translateY(10px);
+  .toast { position: fixed; right: 22px; bottom: 54px; background: var(--good); color: #062b19; border: 1px solid var(--borda);
+    border-radius: 10px; padding: 10px 16px; font-weight: 700; opacity: 0; transform: translateY(10px);
     transition: opacity .2s, transform .2s; pointer-events: none; }
   .toast.on { opacity: 1; transform: none; }
   .toast.erro { background: var(--bad); color: #2a0e0e; }
@@ -217,18 +182,18 @@
   .sub3 { font-family: var(--font-display); font-size: .95rem; margin: 0 0 6px; }
   .perso-desc { margin: 0 0 10px; }
   .prey-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .prey-card { display: flex; gap: 12px; padding: 12px; border: 2px solid var(--ink-dim); border-radius: 12px; background: var(--surface-2); min-width: 0; }
+  .prey-card { display: flex; gap: 12px; padding: 12px; border: 1px solid var(--borda); border-radius: 12px; background: var(--surface-2); min-width: 0; }
   .prey-card.vazio { border-style: dashed; }
   .banner-box { position: relative; flex: none; width: 52px; }
   .banner { display: block; width: 52px; height: 98px; padding: 0; border: 0; background: none; cursor: pointer; }
   .banner-svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
-  .banner-vazio { flex: none; width: 52px; height: 98px; border: 2px dashed var(--ink-dim); border-radius: 8px; background: none; color: var(--ink); font-size: 1.5rem; cursor: pointer; }
+  .banner-vazio { flex: none; width: 52px; height: 98px; border: 1px dashed var(--borda); border-radius: 8px; background: none; color: var(--ink); font-size: 1.5rem; cursor: pointer; }
   .banner-vazio:hover, .criatura-box:hover { border-color: var(--accent); }
-  .prey-x { position: absolute; top: -6px; right: -8px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink-dim);
+  .prey-x { position: absolute; top: -6px; right: -8px; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--borda);
     background: var(--surface); color: var(--ink); font-size: .55rem; line-height: 1; cursor: pointer; padding: 0; }
   .prey-corpo { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 8px; }
   .prey-titulo { display: flex; align-items: center; gap: 6px; font-size: .95rem; }
-  .ajuda { display: inline-flex; width: 15px; height: 15px; align-items: center; justify-content: center; border: 1.5px solid var(--ink-dim);
+  .ajuda { display: inline-flex; width: 15px; height: 15px; align-items: center; justify-content: center; border: 1px solid var(--borda);
     border-radius: 50%; font-size: .62rem; color: var(--ink-dim); cursor: help; flex: none; }
   .prey-meio { display: flex; align-items: center; gap: 12px; }
   .estrelas { display: grid; grid-template-columns: repeat(5, auto); gap: 2px 3px; }
@@ -240,14 +205,14 @@
   .prey-bonus b { color: var(--good); font-size: 1rem; }
   .criatura-linha { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .criatura-linha.desligada { opacity: .4; pointer-events: none; }
-  .criatura-box { flex: none; width: 40px; height: 40px; border: 2px dashed var(--ink-dim); border-radius: 8px; background: none; color: var(--ink);
+  .criatura-box { flex: none; width: 40px; height: 40px; border: 1px dashed var(--borda); border-radius: 8px; background: none; color: var(--ink);
     font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 0; }
   .criatura-box.cheia { border-style: solid; background: var(--surface); font-weight: 700; }
   .criatura-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .criatura-nome { font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .mini-x { background: none; border: 0; color: var(--ink-dim); cursor: pointer; padding: 0 2px; flex: none; }
   .charm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-  .charm-card { padding: 10px; border: 2px solid var(--ink-dim); border-radius: 12px; background: var(--surface-2);
+  .charm-card { padding: 10px; border: 1px solid var(--borda); border-radius: 12px; background: var(--surface-2);
     display: flex; flex-direction: column; gap: 8px; font-size: .84rem; min-width: 0; }
   .charm-card.on { border-color: var(--accent); }
   .charm-topo { display: flex; align-items: center; gap: 6px; }
@@ -261,7 +226,7 @@
   .charm-niveis .pilula, button.pilula { font-family: inherit; padding: 2px 7px; font-size: .68rem; cursor: pointer; }
   .escolha-lista { display: grid; gap: 8px; max-height: 60vh; overflow-y: auto; }
   .escolha-lista.grade { grid-template-columns: 1fr 1fr; }
-  .escolha-item { display: flex; gap: 10px; align-items: center; text-align: left; padding: 10px; border: 2px solid var(--ink-dim);
+  .escolha-item { display: flex; gap: 10px; align-items: center; text-align: left; padding: 10px; border: 1px solid var(--borda);
     border-radius: 9px; background: var(--surface-2); color: var(--ink); cursor: pointer; font: inherit; min-width: 0; }
   .escolha-item:hover { border-color: var(--accent); }
   .escolha-item img { width: 32px; height: 32px; object-fit: contain; flex: none; }
@@ -290,8 +255,8 @@
   .set-cons-rotulo { font-size: .72rem; color: var(--ink-dim); text-transform: uppercase; letter-spacing: .04em; }
   .set-cel { width: var(--cel); height: var(--cel); border-radius: 8px; padding: 0; display: flex; align-items: center; justify-content: center; font: inherit; box-sizing: border-box; }
   .set-cel.cheia { background: #d3d8e2; border: 2px solid #aeb5c4; }
-  .set-cel.vazia { background: rgba(255,255,255,.04); border: 2px dashed var(--ink-dim); }
-  .set-cel.mais { background: transparent; border: 2px dashed var(--ink-dim); color: var(--ink-dim); font-size: 1.4rem; }
+  .set-cel.vazia { background: rgba(255,255,255,.04); border: 1px dashed var(--borda); }
+  .set-cel.mais { background: transparent; border: 1px dashed var(--borda); color: var(--ink-dim); font-size: 1.4rem; }
   button.set-cel { cursor: pointer; }
   button.set-cel:hover { border-color: var(--accent); }
   .set-cel.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
@@ -306,9 +271,9 @@
   .prof-box { margin-top: 12px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 8px; }
   .prof-box h5 { margin: 8px 0 4px; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-dim); }
   /* tabela de proficiência da arma, no formato da wiki: um cartão com ícone por perk; o escolhido fica em destaque */
-  .prof-tab { display: grid; grid-template-columns: 62px repeat(7, minmax(112px, 1fr)); border: 2px solid var(--ink-dim); border-radius: 10px; overflow-x: auto; margin-top: 8px; background: var(--surface-2); }
-  .prof-th, .prof-lado { text-align: center; font-weight: 700; padding: 7px 4px; border-bottom: 2px solid var(--ink-dim); border-right: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); }
-  .prof-lado { display: flex; align-items: center; justify-content: center; border-right: 2px solid var(--ink-dim); }
+  .prof-tab { display: grid; grid-template-columns: 62px repeat(7, minmax(112px, 1fr)); border: 1px solid var(--borda); border-radius: 10px; overflow-x: auto; margin-top: 8px; background: var(--surface-2); }
+  .prof-th, .prof-lado { text-align: center; font-weight: 700; padding: 7px 4px; border-bottom: 1px solid var(--borda); border-right: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); }
+  .prof-lado { display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--borda); }
   .prof-tab > .prof-lado:nth-of-type(2) { border-bottom: 0; }
   .prof-tab { grid-auto-flow: row; }
   .prof-cel { display: flex; flex-direction: column; gap: 6px; align-items: center; justify-content: center; padding: 8px 4px; border-right: 1px solid rgba(255,255,255,.1); }
@@ -337,7 +302,7 @@
   .rs-lista { overflow-y: auto; max-height: 62vh; padding-right: 4px; }
   .rs-lista h5 { margin: 10px 0 6px; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-dim); }
   .rs-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
-  .rs-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; border-radius: 10px; border: 2px solid var(--ink-dim); background: rgba(255,255,255,.03); color: inherit; font: inherit; cursor: pointer; text-align: center; }
+  .rs-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; border-radius: 10px; border: 1px solid var(--borda); background: rgba(255,255,255,.03); color: inherit; font: inherit; cursor: pointer; text-align: center; }
   .rs-card:hover { border-color: #e7b73c; background: rgba(231,183,60,.08); }
   .rs-card.on { border-color: var(--accent); background: rgba(255,120,60,.14); }
   .rs-val { font-size: .8rem; color: #e7b73c; }
@@ -347,12 +312,12 @@
   .set-item-txt > div { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px; }
   .prof-troca .roda-linha select { width: auto; flex: 1 1 150px; }
   .prof-troca .roda-linha select { min-width: 120px; }
-  .stats-set { margin-top: 14px; border: 2px solid var(--ink-dim); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+  .stats-set { margin-top: 14px; border: 1px solid var(--borda); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
   .stats-set h4 { margin: 0 0 8px; font-family: var(--font-display); }
   .stats-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 18px; }
   .stats-grupo h5 { margin: 0 0 4px; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-dim); }
   /* bolinhas das revelações (●), augments e gemas (◆) */
-  .pt-box { margin-top: 12px; border: 2px solid var(--ink-dim); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+  .pt-box { margin-top: 12px; border: 1px solid var(--borda); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
   .pt-box h4 { margin: 0 0 8px; font-family: var(--font-display); }
   .pt-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 18px; }
   .pt-grupo h5 { margin: 0 0 4px; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-dim); }
@@ -361,7 +326,7 @@
   .pt-bol { letter-spacing: .15em; font-size: .95rem; white-space: nowrap; }
   .pt-bol.revelacao { color: #e7b73c; }
   .pt-bol.aumento, .pt-bol.gema { color: #7fc8f8; }
-  .class-frame { display: block; width: 100%; height: 900px; border: 2px solid var(--ink-dim); border-radius: 10px; background: #14171c; }
+  .class-frame { display: block; width: 100%; height: 900px; border: 1px solid var(--borda); border-radius: 10px; background: #14171c; }
   .skills-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; margin-top: 6px; }
   .skills-form label { display: flex; flex-direction: column; gap: 3px; font-size: .72rem; color: var(--ink-dim); }
   .stat-fon { display: block; color: #8fb6d9; font-size: .68rem; margin: 0 0 3px; }
@@ -412,7 +377,7 @@
   .otm-grupo .campo-label { margin: 4px 0 2px; }
   .otm-perk { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 3px 0; }
   .otm-niv { display: inline-flex; gap: 4px; flex-wrap: wrap; }
-  .otm-bt { min-width: 28px; height: 26px; padding: 0 7px; border: 1.5px solid var(--ink-dim); border-radius: 5px; background: transparent; color: var(--ink);
+  .otm-bt { min-width: 28px; height: 26px; padding: 0 7px; border: 1px solid var(--borda); border-radius: 5px; background: transparent; color: var(--ink);
     font: 700 .72rem var(--font-mono); cursor: pointer; }
   .otm-bt:hover:not(:disabled) { border-color: var(--ink); }
   .otm-bt.on { background: var(--accent-2); color: #1d1500; border-color: var(--ink); }
@@ -434,11 +399,11 @@
   .otm-vazio { border: 1.5px dashed rgba(255,255,255,.18); border-radius: 6px; padding: 8px 10px; color: var(--ink-dim); font-size: .8rem; }
   .otm-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
   .otm-chip { font-family: var(--font-body); font-weight: 600; font-size: .74rem; }
-  .roda-frame { display: block; width: 100%; min-height: 420px; border: 2px solid var(--ink-dim); border-radius: 10px; background: #14171c; }
+  .roda-frame { display: block; width: 100%; min-height: 420px; border: 1px solid var(--borda); border-radius: 10px; background: #14171c; }
   .roda-planob { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
-  .roda-planob code { background: var(--surface-2); border: 2px solid var(--ink-dim); border-radius: 8px; padding: 3px 8px; word-break: break-all; }
+  .roda-planob code { background: var(--surface-2); border: 1px solid var(--borda); border-radius: 8px; padding: 3px 8px; word-break: break-all; }
   /* card "Tempo da hunt" */
-  .tempo-card { margin-top: 14px; border: 2px solid var(--ink-dim); border-radius: 12px; background: var(--surface-2); }
+  .tempo-card { margin-top: 14px; border: 1px solid var(--borda); border-radius: 12px; background: var(--surface-2); }
   .tempo-card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
   .tempo-card > summary::-webkit-details-marker { display: none; }
   .tempo-card > summary::after { content: '▼'; font-size: .75rem; color: var(--ink-dim); margin-left: auto; }
@@ -454,7 +419,7 @@
   .caixas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
   .caixa-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
   .caixa-cab .campo-label { margin: 0; }
-  .caixa textarea { width: 100%; height: 118px; resize: vertical; background: var(--surface-2); color: var(--ink); border: 2.5px solid var(--ink-dim);
+  .caixa textarea { width: 100%; height: 118px; resize: vertical; background: var(--surface-2); color: var(--ink); border: 1px solid var(--borda);
     border-radius: 8px; font-family: var(--font-mono); font-size: .68rem; line-height: 1.45; padding: 8px 9px; outline: none; }
   .caixa textarea:focus { border-color: var(--accent); }
   .caixa.ok textarea { border-color: var(--good); }
@@ -462,7 +427,7 @@
   .caixa-rod { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
   .caixa-rod .dica { font-size: .72rem; }
   .linha-despesa { display: grid; grid-template-columns: minmax(120px, 1.4fr) 130px minmax(120px, 1fr) auto; gap: 8px; margin-bottom: 8px; align-items: center; }
-  select { background: var(--surface); color: var(--ink); border: 2.5px solid var(--ink); border-radius: 8px; padding: 7px 9px;
+  select { background: var(--surface); color: var(--ink); border: 1px solid var(--borda); border-radius: 8px; padding: 7px 9px;
     font-family: var(--font-body); font-size: .84rem; outline: none; width: 100%; }
   select:focus { border-color: var(--accent); }
 
@@ -483,7 +448,7 @@
   table.tab tr.fora td.nome-membro { text-decoration: line-through; }
   .nome-membro { cursor: pointer; font-weight: 700; }
   .nome-membro:hover { color: var(--accent-2); }
-  .tag { font-size: .62rem; font-weight: 800; padding: 2px 6px; border-radius: 5px; margin-left: 6px; vertical-align: 1px; border: 1.5px solid var(--ink); }
+  .tag { font-size: .62rem; font-weight: 800; padding: 2px 6px; border-radius: 5px; margin-left: 6px; vertical-align: 1px; border: 1px solid var(--borda); }
   .tag-lider { background: var(--accent-2); color: #1d1500; }
   .tag-eu { background: var(--accent); color: #1a1108; }
   .pct { color: var(--ink-dim); font-size: .74rem; }
@@ -498,10 +463,10 @@
   .grid3 > .card { margin: 0 !important; }
   .linha-el { display: flex; align-items: center; gap: 9px; font-size: .82rem; margin: 6px 0; }
   .linha-el .rot { width: 92px; flex: none; }
-  .barra-el { flex: 1; height: 12px; background: var(--surface-2); border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; }
+  .barra-el { flex: 1; height: 12px; background: var(--surface-2); border: 1px solid var(--borda); border-radius: 999px; overflow: hidden; }
   .barra-el i { display: block; height: 100%; }
   .linha-el .val { width: 50px; text-align: right; font-family: var(--font-mono); font-weight: 700; flex: none; }
-  .prot { border: 2px solid var(--ink-dim); border-radius: 9px; padding: 8px 10px; margin-bottom: 8px; }
+  .prot { border: 1px solid var(--borda); border-radius: 9px; padding: 8px 10px; margin-bottom: 8px; }
   .prot-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 800; font-size: .85rem; }
   .prot .motivo { color: var(--ink-dim); font-size: .74rem; margin-top: 4px; line-height: 1.4; }
   .ofens { display: flex; flex-wrap: wrap; gap: 7px; }
@@ -509,19 +474,19 @@
   .avisos { background: rgba(255,183,3,.08); border: 2px solid var(--accent-2); border-radius: 10px; padding: 8px 12px; margin-bottom: 14px; font-size: .78rem; }
   .avisos div + div { margin-top: 4px; }
   .fichas { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
-  .ficha { border: 2.5px solid var(--ink-dim); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+  .ficha { border: 1px solid var(--borda); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
   .ficha-cab { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
   .ficha-cab img { width: 40px; height: 40px; object-fit: contain; }
   .ficha-cab b { font-size: .92rem; }
   .ficha-cab a { color: var(--ink-dim); font-size: .7rem; }
   .resists { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
-  .rz { font-family: var(--font-mono); font-size: .66rem; font-weight: 700; padding: 2px 5px; border-radius: 5px; border: 1.5px solid var(--ink-dim); color: var(--ink-dim); }
+  .rz { font-family: var(--font-mono); font-size: .66rem; font-weight: 700; padding: 2px 5px; border-radius: 5px; border: 1px solid var(--borda); color: var(--ink-dim); }
   .rz.fraco { border-color: var(--good); color: var(--good); }
   .rz.forte { border-color: var(--bad); color: var(--bad); }
   .rz.imune { background: var(--bad); color: #2a0e0e; border-color: var(--bad); }
   .ataque { font-size: .74rem; color: var(--ink-dim); padding: 2px 0; }
   .carregando { color: var(--ink-dim); padding: 14px 0; display: flex; align-items: center; gap: 10px; }
-  .carregando::before { content: ''; width: 14px; height: 14px; border: 3px solid var(--ink-dim); border-top-color: var(--accent); border-radius: 50%; animation: gira .8s linear infinite; }
+  .carregando::before { content: ''; width: 14px; height: 14px; border: 1px solid var(--borda); border-top-color: var(--accent); border-radius: 50%; animation: gira .8s linear infinite; }
   @keyframes gira { to { transform: rotate(360deg); } }
   details.itens summary { cursor: pointer; font-weight: 700; font-size: .82rem; color: var(--ink-dim); margin-top: 12px; }
   .lista-itens { columns: 3 220px; font-size: .78rem; color: var(--ink-dim); margin-top: 8px; }
@@ -553,10 +518,10 @@
   .hist-exp { display: flex; gap: 6px; }
   .hist-exp .btn { flex: 1; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
   .h-exportar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: flex-start; }
-  .hist-card.sel { box-shadow: 4px 4px 0 var(--accent-2); border-color: var(--accent-2); }
+  .hist-card.sel { border-color: var(--accent-2); }
   .tag-pt { background: var(--surface-2); color: var(--ink); }
   .comp-barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-top: 14px;
-    padding: 10px 14px; border: 2.5px dashed var(--ink-dim); border-radius: 10px; }
+    padding: 10px 14px; border: 1px dashed var(--borda); border-radius: 10px; }
   .comp-barra.ativa { border-style: solid; border-color: var(--accent-2); }
   table.comp th.hunt { text-align: right; vertical-align: bottom; min-width: 150px; }
   table.comp th.hunt b { display: block; color: var(--ink); font-size: .85rem; text-transform: none; letter-spacing: 0; }
@@ -569,7 +534,7 @@
   .veredito div + div { margin-top: 4px; }
   .grafico { position: relative; margin: 6px 0 4px; }
   .grafico svg { width: 100%; height: auto; display: block; }
-  .grafico .dica-graf { position: absolute; pointer-events: none; background: var(--surface-2); border: 2px solid var(--ink);
+  .grafico .dica-graf { position: absolute; pointer-events: none; background: var(--surface-2); border: 1px solid var(--borda);
     border-radius: 8px; padding: 6px 9px; font-size: .74rem; white-space: nowrap; display: none; z-index: 5; }
   .grafico .dica-graf b { font-family: var(--font-mono); }
   table.pan th.ord { cursor: pointer; user-select: text; }
@@ -579,15 +544,15 @@
   table.pan td.hunt-nome:hover b { color: var(--accent-2); text-decoration: underline; }
   table.pan tr.cmp-resumo td { font-family: var(--font-mono); font-size: .78rem; background: rgba(255,183,3,.06); }
   table.pan tr.cmp-resumo td:nth-child(2) { font-family: var(--font-body); font-weight: 700; color: var(--accent-2); }
-  table.pan tr.cmp-resumo:last-child td { border-bottom: 2px solid rgba(243,239,230,.25); }
+  table.pan tr.cmp-resumo:last-child td { border-bottom: 1px solid var(--linha); }
   /* comparativo: cartões média/melhor/pior, legenda do gráfico, ranking agrupado e seções fechadas */
   .cmp-h { margin: 22px 0 8px; justify-content: flex-start; }
   .cmp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
   .cmp-tile { font: inherit; color: var(--ink); text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 3px; min-width: 0;
-    padding: 10px 12px; border: 2px solid var(--ink-dim); border-radius: 10px; background: var(--surface-2); }
+    padding: 10px 12px; border: 1px solid var(--borda); border-radius: 10px; background: var(--surface-2); }
   .cmp-tile:hover { border-color: var(--ink); }
   .cmp-tile:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
-  .cmp-tile.on { border-color: var(--accent-2); box-shadow: 3px 3px 0 var(--accent-2); }
+  .cmp-tile.on { border-color: var(--accent-2); }
   .cmp-tile .k { font-size: .64rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }
   .cmp-media { font-family: var(--font-mono); font-weight: 700; font-size: 1.2rem; }
   .cmp-leg { font-size: .7rem; margin-bottom: 4px; }
@@ -598,8 +563,8 @@
   .cmp-mets { margin-bottom: 8px; }
   .cmp-mets .pilula { padding: 5px 10px; font-size: .74rem; }
   .cmp-mets .cmp-preset { border-style: dashed; }
-  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1.5px solid var(--ink); }
-  table.rk tr.rk-grupo th { text-align: center; color: var(--ink); padding-bottom: 4px; border-bottom: 2px solid rgba(243,239,230,.15); }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--borda); }
+  table.rk tr.rk-grupo th { text-align: center; color: var(--ink); padding-bottom: 4px; border-bottom: 1px solid var(--linha); }
   table.rk .rk-ini { border-left: 1px solid rgba(243,239,230,.15); }
   table.rk td.rk-ativa { color: var(--ink); font-weight: 700; }
   table.rk td.rk-pos { font-size: 1.05rem; width: 34px; }
@@ -618,23 +583,10 @@
   }
   @media (max-width: 760px) {
     .hunt-topo, .linha-despesa { grid-template-columns: 1fr; }
-    .hist-card { grid-template-columns: 1fr; }
-    .hist-acoes { flex-direction: row; }
+    .hist-card { grid-template-columns: minmax(0, 1fr); }
+    .hist-acoes { flex-flow: row wrap; }
   }
 
-  /* ---- hoje no Tibia (menu lateral) ---- */
-  .dia-tibia { border: 2.5px solid rgba(243,239,230,.25); border-radius: 10px; padding: 8px 9px; margin: 0 2px 14px; display: flex; flex-direction: column; gap: 6px; }
-  .boost { display: flex; align-items: center; gap: 8px; font-size: .74rem; line-height: 1.2; }
-  .boost img { width: 32px; height: 32px; object-fit: contain; flex: none; }
-  .boost small { display: block; color: var(--ink-dim); font-size: .62rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
-  .boost b { font-weight: 700; }
-  .dia-linha { font-size: .72rem; color: var(--ink-dim); }
-  .dia-linha b { color: var(--ink); }
-  .dia-tibia.velho { border-style: dashed; }
-  @media (max-width: 760px) {
-    .dia-tibia { padding: 4px 0; border: none; align-items: center; margin: 0 0 8px; }
-    .dia-tibia .txt { display: none; }
-  }
   /* ---- ferramentas ---- */
   .grid-ferr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
   .grid-ferr .card { margin: 0 !important; }
@@ -643,7 +595,7 @@
   .hoje-grande .boost { font-size: .9rem; }
   .hoje-grande .boost img { width: 64px; height: 64px; }
   .campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
-  .resultado-ferr { margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 2px solid var(--ink-dim); background: var(--surface-2); font-size: .84rem; line-height: 1.5; }
+  .resultado-ferr { margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--borda); background: var(--surface-2); font-size: .84rem; line-height: 1.5; }
   .resultado-ferr.ok { border-color: var(--good); }
   .resultado-ferr.nao { border-color: var(--bad); }
   .resultado-ferr .grande { font-family: var(--font-display); font-size: 1.3rem; }
@@ -652,7 +604,7 @@
   .linha-pers { display: flex; gap: 6px; align-items: stretch; }
   .linha-pers select { flex: 1; min-width: 0; padding: 8px 11px; font-size: .85rem; }
   .linha-pers .btn { box-shadow: none; padding: 0 12px; }
-  .pers-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 2px solid var(--ink-dim); border-radius: 9px; }
+  .pers-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 9px; }
   .pers-item + .pers-item { margin-top: 6px; }
   .pers-item.atual { border-color: var(--accent); }
   .pers-item .info { flex: 1; min-width: 0; }
@@ -664,7 +616,7 @@
   .equip-filtros select { width: auto; }
   .equip-filtros input { width: 90px; }
   .equip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-top: 10px; }
-  .equip-slot { border: 2px solid var(--ink-dim); border-radius: 10px; padding: 8px 10px; background: var(--surface-2); }
+  .equip-slot { border: 1px solid var(--borda); border-radius: 10px; padding: 8px 10px; background: var(--surface-2); }
   .equip-cab { display: flex; justify-content: space-between; align-items: center; font-size: .86rem; margin-bottom: 4px; }
   .equip-lista { max-height: 270px; overflow-y: auto; padding-right: 4px; }
   .equip-item { display: flex; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid rgba(243,239,230,.08); }
@@ -679,17 +631,17 @@
   .au-controles { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
   .au-controles .vol { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: .84rem; }
   .au-controles .vol input { width: 140px; }
-  .au-ligado { font-family: var(--font-body); font-weight: 800; font-size: .84rem; border: 2.5px solid var(--ink); border-radius: 9px;
-    padding: 8px 14px; cursor: pointer; box-shadow: 3px 3px 0 var(--ink); }
+  .au-ligado { font-family: var(--font-body); font-weight: 800; font-size: .84rem; border: 1px solid var(--borda); border-radius: 9px;
+    padding: 8px 14px; cursor: pointer; }
   .au-ligado.on { background: var(--good); color: #062b19; }
   .au-ligado.off { background: var(--bad); color: #2a0e0e; }
   .au-item { display: grid; grid-template-columns: minmax(140px, 1.2fr) auto minmax(150px, 1.5fr) auto; gap: 8px 16px; align-items: center; }
   .au-item + .au-item { margin-top: 10px; }
   .au-item.inativo { opacity: .5; }
-  .au-item.rodando { border-color: var(--accent-2); box-shadow: 4px 4px 0 var(--accent-2); }
+  .au-item.rodando { border-color: var(--accent-2); }
   .au-nome { font-weight: 800; font-size: .95rem; }
   .au-info { font-size: .74rem; color: var(--ink-dim); margin-top: 3px; }
-  .au-tecla { font-family: var(--font-mono); font-weight: 700; font-size: .9rem; background: var(--surface-2); border: 2px solid var(--ink);
+  .au-tecla { font-family: var(--font-mono); font-weight: 700; font-size: .9rem; background: var(--surface-2); border: 1px solid var(--borda);
     border-bottom-width: 4px; border-radius: 7px; padding: 3px 10px; white-space: nowrap; }
   .au-tempo { display: flex; align-items: center; gap: 10px; }
   .au-tempo .barra-el { height: 14px; }
@@ -702,9 +654,9 @@
   .campo-ms input { width: 100%; min-width: 0; }
   .campo-ms span { font-size: 11px; font-weight: 700; color: var(--muted, #9aa); text-transform: uppercase; }
   .au-modos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
-  .au-modo { border: 2px solid var(--ink-dim); border-radius: 9px; padding: 8px 10px; cursor: pointer; font-size: .76rem; color: var(--ink-dim); line-height: 1.4; }
+  .au-modo { border: 1px solid var(--borda); border-radius: 9px; padding: 8px 10px; cursor: pointer; font-size: .76rem; color: var(--ink-dim); line-height: 1.4; }
   .au-modo b { display: block; color: var(--ink); font-size: .84rem; margin-bottom: 2px; }
-  .au-modo.on { border-color: var(--accent-2); box-shadow: 2px 2px 0 var(--accent-2); }
+  .au-modo.on { border-color: var(--accent-2); }
   @media (max-width: 1100px) { .au-item { grid-template-columns: 1fr auto; } .au-modos, .au-form .campos { grid-template-columns: 1fr; } }
 
   /* ---- seções que abrem e fecham (Hunt Analyser) ---- */
@@ -718,7 +670,7 @@
   .sanfona-corpo { padding: 0 18px 18px; }
   /* ---- atualização ---- */
   .modal-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
-  .modal-caixa { background: var(--surface); border: 2.5px solid var(--ink); border-radius: 12px; box-shadow: 6px 6px 0 var(--accent);
+  .modal-caixa { background: var(--surface); border: 1px solid var(--borda); border-radius: 12px;
     padding: 18px 20px; width: 440px; max-width: 100%; display: flex; flex-direction: column; gap: 12px; }
   .modal-caixa h3 { margin: 0; font-family: var(--font-display); }
   .modal-acoes { display: flex; justify-content: flex-end; gap: 8px; }
@@ -731,7 +683,7 @@
   .btn-grafico { background: none; border: 0; cursor: pointer; font-size: .8rem; padding: 0 2px; }
   .acoes-precos { display: flex; justify-content: flex-end; margin: 0 2px 10px; }
   .notas-atualizacao { white-space: pre-wrap; font-size: .76rem; color: var(--ink-dim); max-height: 140px; overflow-y: auto; margin: 0; }
-  .barra-progresso { height: 14px; border: 2px solid var(--ink); border-radius: 8px; background: var(--surface-2); overflow: hidden; }
+  .barra-progresso { height: 14px; border: 1px solid var(--borda); border-radius: 8px; background: var(--surface-2); overflow: hidden; }
   .barra-progresso div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 
   ::-webkit-scrollbar { width: 11px; height: 11px; }
@@ -739,7 +691,6 @@
   ::-webkit-scrollbar-thumb { background: #3a404c; border-radius: 6px; border: 2px solid var(--surface-2); }
 
   #gs-menu { position:relative; }
-  #gs-hover { display:none; position:fixed; left:230px; max-width:310px; padding:14px; background:var(--bg); color:var(--ink); border:2px solid var(--ink-dim); border-radius:8px; z-index:999; box-shadow:4px 4px 0 #000; font-size:.8rem; pointer-events:none; }
   #gs-menu:hover #gs-hover, #gs-menu:focus #gs-hover { display:block; }
   .gs-compare-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin-top:16px}
   .gs-compare-fields[hidden] {display:none}
@@ -754,7 +705,6 @@
   .gs-tiles .card { flex:1; min-width:140px; }
   .gs-bars { display:flex; align-items:flex-end; gap:4px; height:110px; padding:10px 0; }
   .gs-bars > div { flex:1; min-width:3px; background:var(--accent); border-radius:3px; }
-  @media(max-width:700px) { #gs-hover { left:65px; max-width:250px; } }
 </style>
 <link rel="stylesheet" href="task_items.css">
 <link rel="stylesheet" href="timers.css">
@@ -769,46 +719,90 @@
 <link rel="stylesheet" href="brand.css">
 <script defer src="brand.js"></script>
 <link rel="stylesheet" href="assistente.css">
+<link rel="stylesheet" href="layout.css">
 </head>
 <body>
 <div id="gadget-topo" title="Arraste para mover a janela · duplo clique volta ao tamanho normal"><span class="gt-grip">• • •</span><button id="gadget-fechar" title="Fechar o app">✕</button></div>
 <div class="app">
-  <aside class="sidebar">
-    <div class="brand"><img class="brand-logo" src="assets/brand/dice.gif" alt=""><span class="brand-name">Tibia<br>Tudo</span></div>
-    <div class="dia-tibia" id="dia-tibia" style="cursor:pointer" title="Hoje no Tibia (atualiza sozinho depois do server save; clique para atualizar agora)">
-      <div class="boost" id="boost-boss"></div>
-      <div class="boost" id="boost-criatura"></div>
-      <div class="dia-linha txt">🐪 Rashid: <b id="dia-rashid">—</b></div>
-      <div class="dia-linha txt">⏱ Server save em <b id="dia-ss">—</b></div>
+  <header class="zt-topo">
+    <button type="button" class="brand" data-ir="zandaobot" title="Início"><img class="brand-logo" src="assets/brand/dice.gif" alt=""><span class="brand-name">Tibia<br>Tudo</span></button>
+    <button type="button" class="zt-onde" id="abrir-gaveta" aria-expanded="false" aria-controls="zt-lado" title="Abrir o menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span><small id="onde-grupo"></small><b id="onde-item">Hoje no Tibia</b></span></button>
+    <nav class="zt-menu" aria-label="Menu principal"><button type="button" data-menu="inicio" class="on">Início</button><button type="button" data-menu="hunt">Hunt</button><button type="button" data-menu="personagem">Personagem</button><button type="button" data-menu="economia">Economia</button><button type="button" data-menu="guild">Guild</button><button type="button" data-menu="ferramentas">Ferramentas</button><button type="button" data-menu="assistente">Assistente</button></nav>
+    <div class="zt-acoes">
+      <button type="button" class="zt-ico" id="t-topo" title="Fixar por cima do Tibia (fica visível mesmo clicando no jogo)" aria-label="Fixar por cima do Tibia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6"/></svg></button>
+      <button type="button" class="zt-ico" id="t-gadget" title="Modo gadget: janela estreita para o canto do Tibia (clique de novo para voltar)" aria-label="Modo gadget"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/></svg></button>
+      <button type="button" class="zt-ico" id="t-ajuda" title="Onde foi parar cada coisa" aria-label="Onde foi parar cada coisa"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.300a2.500 2.500 0 1 1 3.600 2.200c-.8.4-1.200 1-1.200 1.900M12 16.800v.1"/></svg><span>Onde foi parar?</span></button>
+      <button type="button" class="zt-ico" data-menu="config" title="Configurações" aria-label="Configurações"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.800v3M12 18.200v3M2.800 12h3M18.200 12h3M5.500 5.500l2.100 2.100M16.400 16.400l2.100 2.100M5.500 18.500l2.100-2.100M16.400 7.600l2.100-2.100"/><circle cx="12" cy="12" r="6.300"/></svg></button>
     </div>
-    <div class="nav-item active" tabindex="0" data-pagina="zandaobot" title="Home — Informações diárias do mundo"><span class="nav-icon" aria-hidden="true">🏠</span><span class="txt"> Home</span></div>
-    <div class="nav-item" tabindex="0" data-pagina="emb" title="Embuimentos"><span class="nav-icon" aria-hidden="true">💎</span><span class="txt"> Embuimentos</span></div>
-    <div class="nav-item" tabindex="0" data-pagina="hunt" title="Hunt Analyser (Loot Split + Dano)"><span class="nav-icon" aria-hidden="true">🪓</span><span class="txt"> Hunt Analyser</span></div>
-    <div class="nav-item" tabindex="0" data-pagina="taskitens" title="Task Itens Analyser"><span class="nav-icon" aria-hidden="true">📦</span><span class="txt"> Task Itens Analyser</span></div>
-    <div class="nav-item" tabindex="0" data-pagina="criaturas" title="Planejar dano da hunt"><span class="nav-icon" aria-hidden="true">🐉</span><span class="txt"> Criaturas da hunt</span></div>
-    <div class="nav-item" tabindex="0" data-pagina="wod" title="Wheel of Destiny — planner oficial do tibia.com e Optimizer"><span class="nav-icon" aria-hidden="true">🛞</span><span class="txt"> Wheel of Destiny</span></div>
-    <div class="nav-item" tabindex="0" data-pagina="hist" title="Histórico de hunts"><span class="nav-icon" aria-hidden="true">📜</span><span class="txt"> Histórico</span></div>
-    <div class="nav-item" tabindex="0" data-pagina="servicos" title="Serviceiro — clientes, dias, horários e valores dos services"><span class="nav-icon" aria-hidden="true">💼</span><span class="txt"> Serviceiro</span></div>
-    <div class="nav-item" tabindex="0" data-pagina="radio" title="Brasil Hits"><span class="nav-icon" aria-hidden="true">📻</span><span class="txt"> Rádio</span></div>
-    <div class="nav-item" tabindex="0" data-pagina="mirror" title="Mirror — recortes do Tibia"><span class="nav-icon" aria-hidden="true">▣</span><span class="txt"> Mirror</span></div>
-    <div class="nav-item" tabindex="0" data-pagina="audio" title="Timers de áudio"><span class="nav-icon" aria-hidden="true">🔔</span><span class="txt"> Timers</span></div>
-    <div class="nav-item" tabindex="0" data-pagina="voz" title="Assistente Tibiano"><span class="nav-icon" aria-hidden="true">💬</span><span class="txt"> Assistente Tibiano</span></div>
-    <div class="nav-item" tabindex="0" data-pagina="prints" title="Prints"><span class="nav-icon" aria-hidden="true">📸</span><span class="txt"> Prints</span></div>
-    <div class="nav-item" id="gs-menu" tabindex="0" data-pagina="guildstats" title="Guild Stats"><span class="nav-icon" aria-hidden="true">📈</span><span class="txt"> Guild Stats</span><div id="gs-hover" role="tooltip">Selecione um personagem nas configurações.</div></div>
-    <div class="nav-item" tabindex="0" data-pagina="rede" title="Networking — conexões e estabilidade"><span class="nav-icon" aria-hidden="true">📶</span><span class="txt"> Networking</span></div>
-    <div class="nav-item" id="admin-menu" tabindex="0" data-pagina="admin" title="Admin — códigos da IA (Beta)" hidden><span class="nav-icon" aria-hidden="true">🔑</span><span class="txt"> Admin</span></div>
-    <div class="nav-item" id="mensagens-menu" tabindex="0" data-pagina="mensagens" title="Mensagens automáticas no WhatsApp" hidden><span class="nav-icon" aria-hidden="true">📲</span><span class="txt"> Mensagens</span></div>
-    <div class="nav-item" tabindex="0" data-pagina="config" title="Configurações"><span class="nav-icon" aria-hidden="true">⚙️</span><span class="txt"> Configurações</span></div>
-    <div class="sobrepor">
-      <button class="pino" id="j-topo" title="Fixar por cima do Tibia (fica visível mesmo clicando no jogo)">📌<span class="txt"> Fixar por cima</span></button>
-      <label class="campo-label" for="j-opac"><span class="txt">Transparência </span><b id="j-opac-val">100%</b></label>
-      <input type="range" id="j-opac" min="40" max="100" step="5" value="100" title="Transparência da janela">
-      <label class="campo-label" for="j-esc"><span class="txt">Tamanho </span><b id="j-esc-val">100%</b></label>
-      <input type="range" id="j-esc" min="50" max="130" step="5" value="100" title="Tamanho da interface (letras e tudo): menor para ficar como gadget no canto do Tibia. Também vale Ctrl + roda do mouse.">
-      <button class="pino" id="j-gadget" title="Deixa a janela estreita, num tamanho bom para ficar num canto do Tibia (clique de novo para voltar ao normal)">🗔<span class="txt"> Modo gadget</span></button>
-    </div>
-    <div class="assinatura"><div class="assinatura-texto">Created by Zandão<br><span id="versao-app"></span></div><button class="cafe-apoio" id="cafe-apoio" title="Apoie o Tibia Tudo" aria-label="Apoie o Tibia Tudo"><img src="assets/brand/coffee.gif" alt=""></button></div>
-  </aside>
+  </header>
+  <div class="zt-meio">
+    <aside class="zt-lado" id="zt-lado" aria-label="Submenu">
+      <div class="zt-grupo on" data-grupo="inicio">
+        <h3>Início</h3>
+        <div class="nav-item active" role="button" tabindex="0" data-pagina="zandaobot" data-antes="Home" title="Informações diárias do mundo"><img class="nav-icon" src="assets/brand/dice.gif" alt=""><span class="txt">Hoje no Tibia</span></div>
+      </div>
+      <div class="zt-grupo" data-grupo="hunt">
+        <h3>Hunt</h3>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="hunt" data-antes="Hunt Analyser" title="Loot Split + Dano"><img class="nav-icon" src="assets/items/6124d590529902eefa92.gif" alt=""><span class="txt">Hunt Analyser</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="hist" data-antes="Histórico" title="Histórico de hunts"><img class="nav-icon" src="assets/items/a1f40e9d5742e640057b.gif" alt=""><span class="txt">Histórico</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="criaturas" data-antes="Criaturas da hunt" title="Planejar dano da hunt"><img class="nav-icon" src="assets/creatures/dragon.gif" alt=""><span class="txt">Criaturas da hunt</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="taskitens" data-antes="Task Itens Analyser" title="Itens de task e drops do loot"><img class="nav-icon" src="assets/items/520f1e9f5de0bb4d5144.gif" alt=""><span class="txt">Task Itens</span></div>
+      </div>
+      <div class="zt-grupo" data-grupo="personagem">
+        <h3>Personagem</h3>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="config" data-secao="personagens" data-antes="Configurações › Meus personagens" title="Adicionar, trocar ou remover personagens"><img class="nav-icon" src="assets/items/564091c05ded5f414ed3.gif" alt=""><span class="txt">Meus personagens</span></div>
+        <h4>Build</h4>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="wod" data-antes="Wheel of Destiny e Configurações › Minhas rodas" title="Planner oficial do tibia.com, Optimizer e suas rodas"><img class="nav-icon" src="assets/items/33fa7b038dd18b04366c.gif" alt=""><span class="txt">Wheel of Destiny</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="config" data-secao="sets" data-antes="Configurações › Meus sets" title="Conjuntos de equipamento com embuimentos"><img class="nav-icon" src="assets/items/b559998fe91de2185383.gif" alt=""><span class="txt">Meus sets</span></div>
+        <h4>Bosses</h4>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="voz" data-secao="bosstiary" data-antes="Assistente Tibiano › Bosstiary" title="Kills por boss e quanto falta"><img class="nav-icon" src="assets/items/9033e60ee241354414a2.gif" alt=""><span class="txt">Bosstiary</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="voz" data-secao="bosses" data-antes="Assistente Tibiano › Boss Cooldowns" title="Quando cada boss libera de novo"><img class="nav-icon" src="assets/items/2abe2551c739390bd6e9.gif" alt=""><span class="txt">Boss Cooldowns</span></div>
+        <h4>Level</h4>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="voz" data-secao="upo" data-antes="Assistente Tibiano › Quando eu upo?" title="Tempo até o próximo level"><img class="nav-icon" src="assets/items/39d8c9ae4fbc10af1113.gif" alt=""><span class="txt">Quando eu upo?</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="voz" data-secao="shared" data-antes="Assistente Tibiano › Shared XP" title="Faixa de level que divide a experiência"><img class="nav-icon" src="assets/items/be49bcc5a69a0053b92a.gif" alt=""><span class="txt">Shared XP</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="voz" data-secao="stamina" data-antes="Assistente Tibiano › Calculadora de Stamina" title="Stamina agora e quando enche"><img class="nav-icon" src="assets/items/a8644e81528407e3fd80.gif" alt=""><span class="txt">Stamina</span></div>
+      </div>
+      <div class="zt-grupo" data-grupo="economia">
+        <h3>Economia</h3>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="emb" data-antes="Embuimentos" title="Preços e melhor forma de comprar"><img class="nav-icon" src="assets/items/7a41af18d004d663df65.gif" alt=""><span class="txt">Embuimentos</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="voz" data-secao="market" data-antes="Assistente Tibiano › Market Tracker" title="Preços, Tibia Coin e alertas"><img class="nav-icon" src="assets/items/4ea70d5323200325002b.gif" alt=""><span class="txt">Market Tracker</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="servicos" data-antes="Serviceiro" title="Clientes, dias, horários e valores dos services"><img class="nav-icon" src="assets/items/a8990e13da5caba220f5.gif" alt=""><span class="txt">Serviceiro</span></div>
+      </div>
+      <div class="zt-grupo" data-grupo="guild">
+        <h3>Guild</h3>
+        <div class="nav-item" id="gs-menu" role="button" tabindex="0" data-pagina="guildstats" data-antes="Guild Stats" title="Experiência, mortes e rankings"><img class="nav-icon" src="assets/items/abe2d72647032bfc2cbc.gif" alt=""><span class="txt">Guild Stats</span><div id="gs-hover" role="tooltip">Selecione um personagem em Personagem › Meus personagens.</div></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="voz" data-secao="character-track" data-antes="Assistente Tibiano › Character Track" title="Avisos de login, level e morte"><img class="nav-icon" src="assets/items/323d62fe9ca76adbcd82.gif" alt=""><span class="txt">Character Track</span></div>
+        <div class="nav-item" id="mensagens-menu" role="button" tabindex="0" data-pagina="mensagens" data-antes="Mensagens" title="Mensagens automáticas no WhatsApp" hidden><img class="nav-icon" src="assets/items/f5f19cf78a51fea1cd26.gif" alt=""><span class="txt">Mensagens no WhatsApp</span></div>
+      </div>
+      <div class="zt-grupo" data-grupo="ferramentas">
+        <h3>Ferramentas</h3>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="audio" data-antes="Timers" title="Sons e avisos por tecla"><img class="nav-icon" src="assets/items/15078bc057fd9d0634bb.gif" alt=""><span class="txt">Timers de áudio</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="voz" data-secao="timers" data-antes="Assistente Tibiano › Timers Gerais" title="Contagens com nome, repetição e aviso"><img class="nav-icon" src="assets/items/2abe2551c739390bd6e9.gif" alt=""><span class="txt">Timers gerais</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="mirror" data-antes="Mirror" title="Recortes do Tibia"><img class="nav-icon" src="assets/items/65007f32e25ba4857799.gif" alt=""><span class="txt">Mirror</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="prints" data-antes="Prints" title="Organizar os prints do Tibia"><img class="nav-icon" src="assets/items/ac1aeab368edc146beba.gif" alt=""><span class="txt">Prints</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="radio" data-antes="Rádio" title="Brasil Hits"><img class="nav-icon" src="assets/items/ac144adff2d1b5a1db6f.gif" alt=""><span class="txt">Rádio</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="rede" data-antes="Networking" title="Conexões e estabilidade"><img class="nav-icon" src="assets/items/ee8c1aad9ad1c7506c61.gif" alt=""><span class="txt">Networking</span></div>
+      </div>
+      <div class="zt-grupo" data-grupo="assistente">
+        <h3>Assistente</h3>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="voz" data-secao="overview" data-antes="Assistente Tibiano › Chat" title="Tudo IA, Local Chat, Server Log e Help"><img class="nav-icon" src="assets/items/c5924fae93560d14aac0.gif" alt=""><span class="txt">Chat</span></div>
+      </div>
+      <div class="zt-grupo" data-grupo="config">
+        <h3>Configurações</h3>
+        <input type="search" id="cfg-busca" placeholder="Buscar configuração" aria-label="Buscar configuração">
+        <p class="dica" id="cfg-busca-nada" hidden>Nada com esse nome nas configurações.</p>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="config" data-secao="janela" data-antes="Pé do menu lateral (fixar, transparência, tamanho e modo gadget)" title="Fixar por cima, transparência, tamanho e modo gadget"><img class="nav-icon" src="assets/items/1ba0f93f744e2447eb2e.gif" alt=""><span class="txt">Janela e aparência</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="config" data-secao="live" data-antes="Configurações › Live na Twitch e Mirror › Live no OBS" title="Extensão da Twitch e barras no OBS"><img class="nav-icon" src="assets/items/2d897b3f2e50ccc00a6b.gif" alt=""><span class="txt">Live (Twitch e OBS)</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="config" data-secao="ia" data-antes="Configurações › Acesso online do chat" title="Código individual e ativar a IA"><img class="nav-icon" src="assets/items/118f345d254ebccbddf3.gif" alt=""><span class="txt">IA do chat</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="config" data-secao="codigo" data-antes="Configurações › Tenho um código de acesso" title="Ativar um recurso que exige código"><img class="nav-icon" src="assets/items/9250bf2b6110c943ca92.gif" alt=""><span class="txt">Código de acesso</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="config" data-secao="backup" data-antes="Configurações › Backup de tudo" title="Exportar e restaurar"><img class="nav-icon" src="assets/items/d62f27058bd8457d2770.gif" alt=""><span class="txt">Backup</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="config" data-secao="versao" data-antes="Configurações › Programa" title="Procurar atualização e pasta dos dados"><img class="nav-icon" src="assets/items/916ecfe965692ff6d237.gif" alt=""><span class="txt">Versão e atualização</span></div>
+        <div class="nav-item" id="admin-menu" role="button" tabindex="0" data-pagina="admin" data-antes="Admin" title="Códigos da IA, mensagens e comandos dos bots (Beta)" hidden><img class="nav-icon" src="assets/items/ac027938f256a181e8e4.gif" alt=""><span class="txt">Admin</span></div>
+        <hr>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="apoiar" data-antes="Xícara no pé do menu lateral" title="Pix para apoiar o Tibia Tudo"><img class="nav-icon" src="assets/brand/coffee.gif" alt=""><span class="txt">Apoiar o projeto</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="comunidade" data-antes="Novo" title="Quem faz e onde encontrar"><img class="nav-icon" src="assets/items/cb762e66514be3c0f5cb.gif" alt=""><span class="txt">Comunidade</span></div>
+      </div>
+    </aside>
 
   <main class="content" id="content">
     <section class="page" id="page-taskitens">
@@ -821,7 +815,7 @@
       </div>
       <div id="ti-result" aria-live="polite" style="margin-top:16px"></div>
     </section>
-    <section class="page" id="page-mirror"><div id="mirror-root"></div><div class="card" id="obs-live" style="margin-top:16px"></div></section>
+    <section class="page" id="page-mirror"><div id="mirror-root"></div><p class="dica" style="margin-top:16px">Para os Mirrors aparecerem na sua live: <button type="button" class="btn btn-sm" data-ir="config:live">Abrir Live no OBS</button></p></section>
     <section class="page" id="page-radio">
       <div class="radio-panel">
         <h2>📻 Brasil Hits</h2><p>Rádio ao vivo para acompanhar sua hunt.</p>
@@ -839,7 +833,7 @@
     <section class="page" id="page-rede"></section>
     <section class="page" id="page-servicos"></section>
     <section class="page shown" id="page-zandaobot">
-      <h1 class="titulo">Home</h1>
+      <h1 class="titulo">Hoje no Tibia</h1>
       <div class="card calmo">
         <p class="dica">Seu resumo diário do Tibia. Acompanha o mundo do personagem em uso; você também pode consultar outro mundo.</p>
         <div class="acoes"><input id="zb-world" type="search" list="zb-worlds" maxlength="40" aria-label="Mundo do Tibia" placeholder="Pesquisar mundo, ex.: Rasteibra"><datalist id="zb-worlds"></datalist><button class="btn btn-primary" id="zb-find">Buscar mundo</button><button class="btn" id="zb-active">Personagem em uso</button><button class="btn" id="zb-refresh">Atualizar</button></div>
@@ -1032,7 +1026,7 @@
         <div class="campos" style="margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))">
           <div><label class="campo-label" for="p-rotina-mode">Quando salvar</label><select id="p-rotina-mode"><option value="interval">A cada tantos minutos</option><option value="daily">Quantidade de vezes por dia</option><option value="times">Horários exatos</option></select></div>
           <div id="p-rotina-interval"><label class="campo-label" for="p-rotina-minutes">Intervalo em minutos</label><input class="num" type="number" id="p-rotina-minutes" min="1" max="1440" value="30" style="width:100%;background:var(--surface-2);color:var(--ink)"></div>
-          <div id="p-rotina-daily" hidden><label class="campo-label" for="p-rotina-count">Vezes por dia</label><input class="num" type="number" id="p-rotina-count" min="1" max="1440" value="3" style="width:100%;background:var(--surface-2);color:var(--ink)"><label class="campo-label" for="p-rotina-start" style="margin-top:8px">Horário de referência</label><input type="time" id="p-rotina-start" value="08:00" style="width:100%;background:var(--surface-2);color:var(--ink);padding:8px;border:2px solid var(--ink-dim);border-radius:8px"></div>
+          <div id="p-rotina-daily" hidden><label class="campo-label" for="p-rotina-count">Vezes por dia</label><input class="num" type="number" id="p-rotina-count" min="1" max="1440" value="3" style="width:100%;background:var(--surface-2);color:var(--ink)"><label class="campo-label" for="p-rotina-start" style="margin-top:8px">Horário de referência</label><input type="time" id="p-rotina-start" value="08:00" style="width:100%;background:var(--surface-2);color:var(--ink);padding:8px;border: 1px solid var(--borda);border-radius:8px"></div>
           <div id="p-rotina-times" hidden><label class="campo-label" for="p-rotina-hours">Horários separados por vírgula</label><input type="text" id="p-rotina-hours" value="09:00, 18:00" placeholder="09:00, 12:30, 18:00"></div>
         </div>
         <p class="dica" id="p-rotina-preview"></p>
@@ -1066,7 +1060,7 @@
       <div class="card calmo chat"><div class="chat-canais" role="tablist" aria-label="Canais do assistente"><button id="chat-canal-local" role="tab" type="button">Local Chat</button><button id="chat-canal-log" role="tab" type="button">Server Log</button><button id="chat-canal-help" role="tab" type="button">Help</button><button id="chat-canal-ia" role="tab" type="button" aria-selected="true">Tudo IA</button></div><p id="chat-canal-ajuda" class="dica"></p><div id="chat-mensagens" role="log" aria-live="polite"></div>
       <section id="assistente-instrucoes" class="instrucoes" hidden>
         <h2 class="sub">Instruções: o que digitar</h2>
-        <p class="dica">Digite no <b>Local Chat</b> ou no <b>Tudo IA</b>. Os comandos listados abaixo funcionam na hora e de graça. Outras perguntas sobre Tibia vão para a IA e precisam do acesso online, em Configurações. Ao perguntar à IA, as últimas mensagens do canal Tudo IA (inclusive comandos e respostas) são enviadas como contexto pelo servidor do Tibia Tudo para a OpenAI. A conversa não é gravada em arquivo no aplicativo; a retenção pelo provedor segue a política da OpenAI. Começar com “não” cancela: nada é executado. Nomes (boss, item, timer) e números podem mudar. Não precisa ser exato: vírgulas, “eu” ou “ok” no começo, “por favor” no fim e sinônimos (“acabei de matar”, “fiz o”, “bota um timer”, “acabei de logar”) também funcionam.</p>
+        <p class="dica">Digite no <b>Local Chat</b> ou no <b>Tudo IA</b>. Os comandos listados abaixo funcionam na hora e de graça. Outras perguntas sobre Tibia vão para a IA e precisam do acesso online, em Configurações › IA do chat. Ao perguntar à IA, as últimas mensagens do canal Tudo IA (inclusive comandos e respostas) são enviadas como contexto pelo servidor do Tibia Tudo para a OpenAI. A conversa não é gravada em arquivo no aplicativo; a retenção pelo provedor segue a política da OpenAI. Começar com “não” cancela: nada é executado. Nomes (boss, item, timer) e números podem mudar. Não precisa ser exato: vírgulas, “eu” ou “ok” no começo, “por favor” no fim e sinônimos (“acabei de matar”, “fiz o”, “bota um timer”, “acabei de logar”) também funcionam.</p>
         <div class="instrucoes-grid">
           <div class="card calmo"><h3>🔎 Consultas dos grupos</h3><ul>
             <li><q>!party Zandao</q> ou <q>!pt Zandao ed</q></li><li><q>!evolucao Zandao</q> ou <q>!evo Zandao</q></li>
@@ -1107,7 +1101,7 @@
       <p id="chat-digitando" role="status" hidden>O assistente está digitando…</p><form id="chat-form" class="chat-form"><label for="chat-texto" class="sr-only">Mensagem</label><input id="chat-texto" maxlength="500" autocomplete="off" placeholder="Pergunte sobre Tibia ou dê um comando"><button class="btn btn-primary" type="submit">Enviar</button><button class="btn btn-sm" type="button" id="chat-limpar">Limpar</button></form><div id="chat-grip" class="chat-grip" role="separator" aria-orientation="horizontal" aria-label="Ajustar a altura do chat: arraste, use as setas ou dê duplo clique para voltar ao padrão" title="Arraste para ajustar a altura (duplo clique volta ao padrão)" tabindex="0"></div></div>
       </div>
       <section data-assistente-panel="timers" hidden>
-        <h2 class="sub">Timers</h2><p id="assistente-overview" class="dica"></p>
+        <p id="assistente-overview" class="dica"></p>
         <div id="timer-presets" class="assistente-tiles"></div>
         <form id="timer-editor" class="card calmo voz-form">
           <label>Nome (opcional)<input id="timer-label" maxlength="120" placeholder="Ex.: boost"></label>
@@ -1139,7 +1133,6 @@
       </div>
       </section>
       <section data-assistente-panel="shared" hidden>
-        <h2 class="sub">Shared XP</h2>
         <div class="card calmo"><h3>Calculadora de Shared XP</h3><div class="assistente-tiles"><button id="shared-mode-reference" class="btn btn-sm" type="button" aria-pressed="true">Meu level / hipotético</button><button id="shared-mode-party" class="btn btn-sm" type="button" aria-pressed="false">Party</button></div>
         <form id="shared-lookup" class="voz-form"><label>Level para consultar (hipotético)<input id="shared-reference" type="number" min="1" required></label><button class="btn btn-primary">Ver faixa</button></form>
         <form id="shared-party" class="voz-form" hidden><label>Levels da party<input id="shared-levels" placeholder="200, 250, 300" required></label><label><input id="shared-include" type="checkbox"> Incluir meu level cadastrado</label><button class="btn btn-primary">Verificar party e faixa de entrada</button></form>
@@ -1148,7 +1141,6 @@
         <form id="assistente-level-form" class="card calmo voz-form"><label for="assistente-level">Alterar level local<input id="assistente-level" type="number" min="1" max="100000" required></label><label for="assistente-level-confirm"><input id="assistente-level-confirm" type="checkbox"> Confirmo atualizar o cadastro do personagem mostrado acima</label><button class="btn btn-sm" type="submit">Confirmar level</button></form></details>
       </section>
       <section data-assistente-panel="upo" hidden>
-        <h2 class="sub">Quando eu upo?</h2>
         <div class="card calmo">
           <div class="campos">
             <div><label class="campo-label" for="f-up-sel">Personagem</label><select id="f-up-sel"></select>
@@ -1164,7 +1156,7 @@
         </div>
       </section>
       <section data-assistente-panel="bosstiary" hidden>
-        <h2 class="sub">Bosstiary</h2><p class="dica">Do personagem em uso. Cadastre uma vez o total que você já tem de cada boss; depois cada “Matei o Drume” (chat ou botão +1) soma aqui.</p>
+        <p class="dica">Do personagem em uso. Cadastre uma vez o total que você já tem de cada boss; depois cada “Matei o Drume” (chat ou botão +1) soma aqui.</p>
         <form id="bosstiary-form" class="card calmo voz-form">
           <label for="bosstiary-boss">Boss<input id="bosstiary-boss" list="bosstiary-nomes" maxlength="120" autocomplete="off" placeholder="Digite o nome" required></label>
           <datalist id="bosstiary-nomes"></datalist>
@@ -1183,14 +1175,14 @@
         <div id="bosstiary-lista" class="bosstiary-grid"></div>
       </section>
       <section data-assistente-panel="bosses" hidden>
-        <h2 class="sub">Boss Cooldowns</h2><p class="dica">Todos os bosses. Em cooldown (vermelho) aparecem primeiro; depois os disponíveis e os sem cooldown informado. Cooldowns da TibiaWiki; quando faltar, informe aqui ou pelo chat: “o cooldown do Drume é 20 horas”.</p>
+        <p class="dica">Todos os bosses. Em cooldown (vermelho) aparecem primeiro; depois os disponíveis e os sem cooldown informado. Cooldowns da TibiaWiki; quando faltar, informe aqui ou pelo chat: “o cooldown do Drume é 20 horas”.</p>
         <input id="cooldowns-busca" type="search" placeholder="Buscar boss" aria-label="Buscar boss nos cooldowns">
         <ul id="cooldowns-lista" class="cooldowns-lista" aria-live="polite"></ul>
         <details class="card calmo"><summary>Mais ações (corrigir horário, desfazer abate, alerta)</summary>
         <form id="assistente-form-bosses"></form><div id="assistente-result-bosses" role="status"></div></details>
       </section>
       <section data-assistente-panel="stamina" hidden>
-        <h2 class="sub">Stamina <span title="Estimativa declarada, sem leitura do jogo. Offline contínuo: 10 minutos iniciais; 3 minutos por minuto até 39h e 6 minutos até 42h." tabindex="0" aria-label="Informações sobre stamina">ⓘ</span></h2>
+        <h2 class="sub">Estimativa da stamina <span title="Estimativa declarada, sem leitura do jogo. Offline contínuo: 10 minutos iniciais; 3 minutos por minuto até 39h e 6 minutos até 42h." tabindex="0" aria-label="Informações sobre stamina">ⓘ</span></h2>
         <div class="card calmo stamina-agora">
           <div class="stamina-topo"><span>Estimativa agora</span><strong id="stamina-valor">--:--</strong></div>
           <div class="stamina-barra" role="img" id="stamina-barra" aria-label="Stamina sem referência"><div id="stamina-fill"></div><span class="stamina-marca" title="39h: bônus verde"></span></div>
@@ -1202,9 +1194,9 @@
           <form id="stamina-calcs" class="voz-form"><label>Meta (hh:mm)<input id="stamina-target" value="42:00" maxlength="5" required></label><label>Data e hora para projeção / meta<input id="stamina-date" type="datetime-local"></label><button class="btn btn-sm" name="action" value="stamina.time_to">Quando alcanço a meta?</button><button class="btn btn-sm" name="action" value="stamina.project">Projetar nesta data</button><button class="btn btn-sm" name="action" value="stamina.reverse">Quando deveria deslogar?</button></form><p class="dica">Usa a referência salva acima; projeções pressupõem offline contínuo.</p>
         </details><div id="assistente-result-stamina" role="status"></div>
       </section>
-      <section data-assistente-panel="character-track" id="character-track" hidden><h2 class="sub">Character Track</h2></section>
+      <section data-assistente-panel="character-track" id="character-track" hidden></section>
       <section data-assistente-panel="market" hidden>
-        <h2 class="sub">Market Tracker</h2><p class="dica">Preços informados por você, pelo formulário ou pelo chat; histórico privado por mundo, item e oferta. Sem atualização automática. Ex.: “TC tá 36.5k”, “Gold Token a 40k tá caro?” (somente consulta). GP, K e KK; separador de milhar ambíguo pede confirmação.</p>
+        <p class="dica">Preços informados por você, pelo formulário ou pelo chat; histórico privado por mundo, item e oferta. Sem atualização automática. Ex.: “TC tá 36.5k”, “Gold Token a 40k tá caro?” (somente consulta). GP, K e KK; separador de milhar ambíguo pede confirmação.</p>
         <label for="assistente-world">Mundo dos preços<input id="assistente-world" type="text" maxlength="120" placeholder="Mundo do personagem ativo"></label><form id="market-editor" class="card calmo voz-form"><label>Item<input id="market-item" maxlength="120" value="Tibia Coin" required></label><label>Compra (GP, k ou kk)<input id="market-buy" placeholder="46k" required></label><label>Venda (GP, k ou kk)<input id="market-sell" placeholder="46,6k" required></label><label>Observado em (vazio = agora)<input id="market-at" type="datetime-local"></label><button class="btn btn-primary" id="market-save">Registrar compra e venda</button><button class="btn btn-sm" id="market-watch" type="button">Marcar item</button></form><div id="assistente-result-market" role="status"></div>
         <article class="card calmo"><h3>Meus itens e preços</h3><p class="dica">Registros privados deste computador, no mundo selecionado, compartilhados pelos seus personagens.</p><div id="assistente-precos" role="status" aria-live="polite"></div></article>
         <dialog id="market-history-dialog" class="assistente-dialog market-history-dialog" aria-labelledby="market-history-title"><div class="market-history-heading"><h2 id="market-history-title">Histórico de preços</h2><button type="button" id="market-history-close">Fechar</button></div><p id="market-history-note"></p><div id="market-history-list"></div><form id="market-history-editor" class="voz-form" hidden><strong id="market-history-edit-title"></strong><label id="market-history-price-wrap">Preço (GP, k ou kk)<input id="market-history-price"></label><label>Motivo<input id="market-history-reason" maxlength="120" required></label><button class="btn" id="market-history-save">Salvar correção</button><button class="btn" type="button" id="market-history-reset">Cancelar</button></form><p id="market-history-feedback" role="status"></p></dialog>
@@ -1318,7 +1310,7 @@
     <!-- ================= WHEEL OF DESTINY (roda nova) ================= -->
     <section class="page" id="page-wod">
       <h1 class="titulo">Wheel of Destiny</h1>
-      <div class="abas" id="wod-abas"><span class="pilula on" data-wod-aba="planner" tabindex="0">🛞 Planner</span><span class="pilula" data-wod-aba="otimizador" tabindex="0">🧮 Optimizer</span></div>
+      <div class="abas" id="wod-abas"><span class="pilula on" data-wod-aba="planner" tabindex="0">🛞 Planner</span><span class="pilula" data-wod-aba="otimizador" tabindex="0">🧮 Optimizer</span><span class="pilula" data-wod-aba="rodas" tabindex="0">📁 Minhas rodas</span></div>
       <div class="card" id="wod-aba-otimizador" style="display:none">
         <p class="dica" style="margin:0 0 10px">Calcula a melhor distribuição de pontos da roda nova (update de inverno 2026): você diz o que é obrigatório, o que quer em seguida (em ordem) e para onde vão os pontos que sobram. O cálculo é exato (programação inteira, resolvedor HiGHS) e roda no seu PC.</p>
         <div id="otm-form"></div><div id="otm-res" class="otm-sec"></div>
@@ -1328,26 +1320,55 @@
         <p class="dica" style="margin:0 0 10px">O planner oficial do tibia.com, com a roda atual (vessels e gemas): monte a roda, veja o resumo dos bônus e salve nas suas rodas. O app guarda uma cópia do planner e só troca quando for atualizado. A roda calculada pelo Optimizer também abre aqui. Precisa de internet.</p>
         <div class="roda-barra">
           <input type="text" id="wod-nome" placeholder="Nome da roda" maxlength="60">
-          <button class="btn btn-sm btn-primary" id="wod-salvar" title="Guarda esta roda em Configurações › Minhas rodas, no personagem em uso">💾 Salvar nas minhas rodas</button>
+          <button class="btn btn-sm btn-primary" id="wod-salvar" title="Guarda esta roda na aba Minhas rodas, no personagem em uso">💾 Salvar nas minhas rodas</button>
           <span class="dica" id="wod-status"></span>
         </div>
         <div id="wod-view"></div>
+      </div>
+      <div class="card" id="cfg-rodas" style="display:none">
+        <h2 class="sub">Minhas rodas</h2>
+        <p class="dica" style="margin:0 0 10px">Cole o código do planner do tibia.com (ou o link dele) e dê um nome, ou monte a roda aqui. Na aba Hunt Analyser você escolhe qual usou em cada hunt. A roda é mostrada com o planner oficial da Tibia. Um código antigo (inclusive o <code>W26.</code> do Optimizer) abre convertido: no 🛠 Editar, salve para guardar o código novo. Precisa de internet.</p>
+        <div id="rodas-lista"></div>
+        <div class="roda-form">
+          <div><label class="campo-label" for="roda-titulo">Nome</label><input type="text" id="roda-titulo" placeholder="ex.: Beam Master" maxlength="60"></div>
+          <div><label class="campo-label" for="roda-codigo">Código ou link do planner</label><input type="text" id="roda-codigo" placeholder="ex.: K1Y2AgDP7jAAA" autocomplete="off" spellcheck="false"></div>
+          <button class="btn btn-sm btn-primary" id="roda-add">Adicionar</button>
+        </div>
+        <div class="acoes" style="margin-top:8px"><button class="btn btn-sm" id="roda-montar" title="Abre o planner oficial do tibia.com vazio para você montar aqui mesmo">➕ Montar uma roda aqui</button></div>
+        <p class="dica" id="roda-msg" style="margin:8px 0 0"></p>
+        <div id="roda-view-box" style="display:none;margin-top:12px">
+          <div class="h-titulo"><b id="roda-view-titulo"></b><button class="btn btn-sm" id="roda-view-fechar">Fechar</button></div>
+          <div id="roda-editor-barra" class="roda-barra" style="display:none">
+            <input type="text" id="roda-ed-nome" placeholder="Nome da roda" maxlength="60">
+            <button class="btn btn-sm btn-primary" id="roda-ed-atualizar" style="display:none">Salvar alterações</button>
+            <button class="btn btn-sm btn-primary" id="roda-ed-salvar">Salvar roda</button>
+            <span class="dica" id="roda-ed-status"></span>
+          </div>
+          <div id="roda-view"></div>
+        </div>
       </div>
     </section>
 
     <!-- ================= CONFIGURAÇÕES ================= -->
     <section class="page" id="page-config">
       <h1 class="titulo">Configurações</h1>
-      <details class="card calmo" id="cfg-codigo-bloco" style="margin-bottom:12px">
-        <summary>Tenho um código de acesso</summary>
+      <div class="card" data-secao="janela">
+        <div class="ajuste"><div><b>Fixar por cima do Tibia</b><span class="dica">Fica visível mesmo clicando no jogo. Também no alfinete, lá em cima.</span></div>
+          <button type="button" class="chave" id="j-topo" role="switch" aria-checked="false" aria-label="Fixar por cima do Tibia"></button></div>
+        <div class="ajuste"><div><b>Modo gadget</b><span class="dica">Janela estreita, num tamanho bom para um canto do Tibia. Desligue para voltar ao normal.</span></div>
+          <button type="button" class="chave" id="j-gadget" role="switch" aria-checked="false" aria-label="Modo gadget"></button></div>
+        <div class="ajuste"><label for="j-esc"><b>Tamanho da interface</b><span class="dica">Letras, botões e tudo. Também vale Ctrl + roda do mouse, e Ctrl + 0 volta para 100%.</span></label>
+          <input type="range" id="j-esc" min="50" max="130" step="5" value="100"><b class="ajuste-valor" id="j-esc-val">100%</b></div>
+        <div class="ajuste"><label for="j-opac"><b>Transparência da janela</b><span class="dica">Quanto menor, mais você vê o Tibia por trás.</span></label>
+          <input type="range" id="j-opac" min="40" max="100" step="5" value="100"><b class="ajuste-valor" id="j-opac-val">100%</b></div>
+      </div>
+      <div class="card" id="cfg-codigo-bloco" data-secao="codigo">
         <p class="dica">Ative um recurso que exige código (por exemplo, o do dono ou o de um plano). O código fica só no servidor e aqui nunca é guardado.</p>
         <input id="cfg-codigo" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Cole o código aqui" aria-label="Código de acesso">
-        <button type="button" id="cfg-codigo-ok">Ativar</button>
+        <button type="button" class="btn btn-primary" id="cfg-codigo-ok">Ativar</button>
         <p id="cfg-codigo-status" role="status" aria-live="polite"></p>
-      </details>
-      <div class="grid-ferr">
-        <details class="card calmo voz-diagnostico">
-          <summary>Acesso online do chat</summary>
+      </div>
+        <div class="card voz-diagnostico" data-secao="ia">
           <p class="dica">Opcional. Configure o código individual recebido do responsável para o chat conversar com a IA. Os comandos do canal Help funcionam sem isso. O acesso salvo é preservado; não informe uma chave de API. Ao perguntar à IA, as últimas mensagens do canal Tudo IA (inclusive comandos e respostas) são enviadas como contexto pelo servidor do Tibia Tudo para a OpenAI. A conversa não é gravada em arquivo no aplicativo; a retenção pelo provedor segue a política da OpenAI.</p>
           <form id="voz-online-form" class="voz-form">
             <label for="voz-online-token">Código de acesso individual<input id="voz-online-token" type="password" maxlength="43" autocomplete="off" spellcheck="false" placeholder="Deixe vazio para manter o acesso salvo"></label>
@@ -1355,10 +1376,9 @@
             <button class="btn btn-sm" type="submit">Salvar</button>
           </form>
           <p id="voz-online-status" role="status">Chat só com comandos locais. Nenhum acesso online salvo.</p>
-        </details>
+        </div>
 
-        <div class="card" id="cfg-personagens">
-          <h2 class="sub">👤 Meus personagens</h2>
+        <div class="card" id="cfg-personagens" data-secao="personagens">
           <p class="dica" style="margin:0 0 10px">O app confere cada personagem no tibia.com (nome, level, vocação e mundo). O personagem em uso acompanha o Tibia em primeiro plano quando já está nesta lista. Você também pode escolhê-lo em <b>Usar</b>.</p>
           <div id="pers-lista"></div>
           <div style="margin-top:12px"><label class="campo-label" for="pers-novo">Adicionar personagem</label>
@@ -1366,45 +1386,21 @@
           <p class="dica" id="pers-msg" style="margin:8px 0 0"></p>
         </div>
 
-        <div class="card" id="cfg-twitch-live">
-          <h2 class="sub">📺 Live na Twitch</h2>
+        <div class="card" id="cfg-twitch-live" data-secao="live">
+          <h2 class="sub">Twitch</h2>
           <p class="dica" style="margin:0 0 10px">Para quem usa a extensão <b>Tibia Tudo Equipamentos</b> na live: ligue uma vez com a sua conta da Twitch e o botão <b>📤 Mandar para a live</b> (nos sets e nas rodas) troca o set, a roda e a proficiência na extensão na hora, sem colar código. Os quadrados que você arrumou na extensão continuam no lugar; os itens vão sempre para os espaços do painel de equipamento.</p>
           <div id="twitch-live"></div>
         </div>
+        <div class="card" id="obs-live" data-secao="live"></div>
 
-        <div class="card" id="cfg-rodas">
-          <h2 class="sub">🛞 Minhas rodas (Wheel of Destiny)</h2>
-          <p class="dica" style="margin:0 0 10px">Cole o código do planner do tibia.com (ou o link dele) e dê um nome, ou monte a roda aqui. Na aba Hunt Analyser você escolhe qual usou em cada hunt. A roda é mostrada com o planner oficial da Tibia. Um código antigo (inclusive o <code>W26.</code> do Optimizer) abre convertido: no 🛠 Editar, salve para guardar o código novo. Precisa de internet.</p>
-          <div id="rodas-lista"></div>
-          <div class="roda-form">
-            <div><label class="campo-label" for="roda-titulo">Nome</label><input type="text" id="roda-titulo" placeholder="ex.: Beam Master" maxlength="60"></div>
-            <div><label class="campo-label" for="roda-codigo">Código ou link do planner</label><input type="text" id="roda-codigo" placeholder="ex.: K1Y2AgDP7jAAA" autocomplete="off" spellcheck="false"></div>
-            <button class="btn btn-sm btn-primary" id="roda-add">Adicionar</button>
-          </div>
-          <div class="acoes" style="margin-top:8px"><button class="btn btn-sm" id="roda-montar" title="Abre o planner oficial do tibia.com vazio para você montar aqui mesmo">➕ Montar uma roda aqui</button></div>
-          <p class="dica" id="roda-msg" style="margin:8px 0 0"></p>
-          <div id="roda-view-box" style="display:none;margin-top:12px">
-            <div class="h-titulo"><b id="roda-view-titulo"></b><button class="btn btn-sm" id="roda-view-fechar">Fechar</button></div>
-            <div id="roda-editor-barra" class="roda-barra" style="display:none">
-              <input type="text" id="roda-ed-nome" placeholder="Nome da roda" maxlength="60">
-              <button class="btn btn-sm btn-primary" id="roda-ed-atualizar" style="display:none">Salvar alterações</button>
-              <button class="btn btn-sm btn-primary" id="roda-ed-salvar">Salvar roda</button>
-              <span class="dica" id="roda-ed-status"></span>
-            </div>
-            <div id="roda-view"></div>
-          </div>
-        </div>
-
-        <div class="card" id="cfg-sets">
-          <h2 class="sub">🛡 Meus sets de equipamento</h2>
+        <div class="card" id="cfg-sets" data-secao="sets">
           <p class="dica" style="margin:0 0 10px">Monte o conjunto de itens que você usa (capacete, armadura, arma...) com os embuimentos de cada um. Na aba Hunt Analyser você escolhe qual set usou em cada hunt e depois compara qual compensa mais. Os itens vêm da TibiaWiki.</p>
           <div id="sets-lista"></div>
           <div class="acoes" style="margin-top:8px"><button class="btn btn-sm btn-primary" id="sets-novo">➕ Novo set</button></div>
           <div id="sets-editor-box" style="display:none;margin-top:12px"><div id="sets-editor"></div></div>
         </div>
 
-        <div class="card calmo">
-          <h2 class="sub">💾 Backup de tudo</h2>
+        <div class="card" data-secao="backup">
           <p class="texto" style="margin:0">Guarda num arquivo só tudo o que é seu, para levar para outro PC ou não perder nada:</p>
           <ul class="lista-backup">
             <li><b>Histórico de hunts</b> (com as transferências pagas)</li>
@@ -1421,8 +1417,7 @@
           <p class="dica" style="margin:10px 0 0">Para mandar só algumas hunts para um amigo, use Exportar/Importar na aba <b>Histórico</b>.</p>
         </div>
 
-        <div class="card calmo">
-          <h2 class="sub">ℹ️ Programa</h2>
+        <div class="card" data-secao="versao">
           <p class="texto" style="margin:0 0 10px">Tibia Tudo <b id="cfg-versao">v—</b>. O programa procura versão nova sozinho toda vez que abre.</p>
           <div class="acoes"><button class="btn" id="cfg-atualizar">🔄 Procurar atualização agora</button><button class="btn" id="cfg-pasta">📂 Abrir pasta dos dados</button></div>
           <div id="beta-publicacao" style="display:none;margin-top:18px">
@@ -1434,11 +1429,56 @@
           </div>
           <p class="dica" style="margin:10px 0 0">Na pasta dos dados ficam os seus arquivos (histórico, personagens, preços...). Desinstalar o programa não apaga esses arquivos.</p>
         </div>
+    </section>
+
+    <!-- ================= APOIAR E COMUNIDADE ================= -->
+    <section class="page" id="page-apoiar">
+      <div class="card apoio">
+        <img class="apoio-cafe" src="assets/brand/coffee.gif" alt="">
+        <h1 class="titulo" id="apoio-titulo">Paga um café?</h1>
+        <p>Gostou das ferramentas? Sua contribuição ajuda a manter e melhorar o projeto. Qualquer valor é bem-vindo.</p>
+        <img class="apoio-qr" src="assets/brand/pix.png" alt="QR Code Pix para apoiar o Tibia Tudo">
+        <p>Recebedor: <b>Pablo Zandonadi</b></p>
+        <label class="campo-label" for="apoio-pix">Pix copia e cola</label>
+        <textarea id="apoio-pix" readonly spellcheck="false">00020126580014BR.GOV.BCB.PIX0136361fa425-8509-45c1-bf3f-b7ffe03417e25204000053039865802BR5915Pablo Zandonadi6009SAO PAULO62140510zsHJv5VizV630498CD</textarea>
+        <button type="button" class="btn btn-primary" id="apoio-copiar">Copiar Pix</button>
+        <p class="dica" id="apoio-status" role="status" aria-live="polite"></p>
+        <p class="dica">Contribuição voluntária. Confira o recebedor no seu banco antes de confirmar.</p>
+        <p class="dica">Sprites: Lupus Aurelius (Dice) e Makadamia (Coffee), via Tibia Fanart.</p>
+      </div>
+    </section>
+    <section class="page" id="page-comunidade">
+      <h1 class="titulo">Comunidade</h1>
+      <div class="card autor">
+        <img src="assets/brand/dice.gif" alt="">
+        <div><p class="dica">Criador do Tibia Tudo</p><strong>Zandão</strong><p>Feito por quem joga, para quem joga.</p>
+          <div class="acoes"><a class="btn" id="com-site" href="https://tibia-tudo.web.app/" target="_blank" rel="noopener noreferrer">Site do Tibia Tudo</a><button type="button" class="btn" id="com-copiar">Copiar link para um amigo</button></div></div>
       </div>
     </section>
   </main>
+  </div>
+  <footer class="zt-rodape">
+    <button type="button" class="rp-pers" data-ir="config:personagens" title="Personagem em uso: clique para trocar"><b id="rp-nome"></b><span id="rp-info"></span></button>
+    <div class="dia-tibia" id="dia-tibia" title="Hoje no Tibia (atualiza sozinho depois do server save; clique para atualizar agora)">
+      <div class="boost" id="boost-boss"></div>
+      <div class="boost" id="boost-criatura"></div>
+      <div class="dia-linha rp-rashid">Rashid em <b id="dia-rashid">—</b></div>
+      <div class="dia-linha"><span class="txt">Server save em </span><b id="dia-ss">—</b></div>
+    </div>
+    <div class="rp-fim">
+      <div id="radio-mini" class="radio-mini" hidden><button class="btn btn-sm" id="radio-mini-open"><span id="radio-mini-channel">Brasil Hits</span></button><button class="btn btn-primary btn-sm" id="radio-mini-toggle" disabled>▶ Tocar</button></div>
+      <button type="button" class="rp-radio" id="rp-radio" title="Rádio Brasil Hits">Tocar rádio</button>
+      <button type="button" class="rp-versao" data-ir="config:versao" title="Versão e atualização"><span id="versao-app"></span></button>
+      <button type="button" class="cafe-apoio" id="cafe-apoio" data-ir="apoiar" title="Apoie o Tibia Tudo" aria-label="Apoie o Tibia Tudo"><img src="assets/brand/coffee.gif" alt=""></button>
+    </div>
+  </footer>
 </div>
 <div class="toast" id="toast"></div>
+<dialog class="zt-dialog" id="onde-dialog" aria-labelledby="onde-titulo">
+  <div class="h-titulo"><h2 id="onde-titulo">Onde foi parar cada coisa</h2><button type="button" class="btn btn-sm" id="onde-fechar">Fechar</button></div>
+  <p class="dica">Nada saiu do app, só mudou de lugar. Clique para ir direto.</p>
+  <table><thead><tr><th>Antes ficava em</th><th>Agora está em</th></tr></thead><tbody id="onde-lista"></tbody></table>
+</dialog>
 <div class="modal-fundo" id="modal-preco" style="display:none;">
   <div class="modal-caixa modal-larga">
     <div class="h-titulo"><h3 id="mp-titulo"></h3><button class="btn btn-sm" id="mp-fechar">✕ Fechar</button></div>
@@ -1481,6 +1521,7 @@
   </div>
 </div>
 
+<script src="layout.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1496,28 +1537,6 @@ function toast(msg, erro = false) {
   clearTimeout(t._h);
   t._h = setTimeout(() => (t.className = 'toast' + (erro ? ' erro' : '')), 2200);
 }
-
-// ---------- navegação ----------
-function irPara(pagina) {
-  document.querySelectorAll('.nav-item').forEach((x) => x.classList.toggle('active', x.dataset.pagina === pagina));
-  document.querySelectorAll('.page').forEach((p) => p.classList.toggle('shown', p.id === 'page-' + pagina));
-  $('content').scrollTop = 0;
-  if (pagina === 'radio') radioLoad();
-  if (pagina === 'mirror') mirrorLoad();
-  if (pagina === 'voz') vozLoad();
-  if (pagina === 'criaturas') crLoad();
-  if (pagina === 'guildstats') gsLoad();
-  if (pagina === 'zandaobot') zbLoad();
-  if (pagina === 'hist') carregarHistorico();
-  if (pagina === 'servicos' && window.svCarregar) svCarregar();
-  if (pagina === 'config') abrirConfiguracoes();
-  if (pagina === 'wod') wodAbrirMenu();
-  if (pagina === 'mensagens' && window.maPainelCarregar) maPainelCarregar();
-  if (pagina === 'admin' && window.adminIaCarregar) adminIaCarregar();
-  if (pagina === 'admin' && window.adminMensagensCarregar) adminMensagensCarregar();
-  if (pagina === 'admin' && window.adminComandosCarregar) adminComandosCarregar();
-}
-document.querySelectorAll('.nav-item').forEach((n) => n.addEventListener('click', () => irPara(n.dataset.pagina)));
 
 // ================= EMBUIMENTOS =================
 // grupos em lista sanfona: só um aberto por vez; os escolhidos ficam visíveis no topo
@@ -1629,7 +1648,7 @@ async function desenharMundoEmb() {
   const quem = acharMeu(MEUS.atual);
   caixa.innerHTML = (mundo
     ? `<b>🌍 Mundo ${esc(mundo)}</b> <span class="dica">· personagem ${esc(quem.nome)}. Cada mundo tem os seus preços e o seu histórico: ao trocar de personagem de outro mundo, os campos mudam junto.</span>`
-    : `<b>🌍 Sem mundo definido</b> <span class="dica">· cadastre o seu personagem em ⚙ Configurações (o app confere o mundo dele) para o histórico de preços ficar separado por mundo.</span>`)
+    : `<b>🌍 Sem mundo definido</b> <span class="dica">· cadastre o seu em Personagem › Meus personagens (o app confere o mundo dele) para o histórico de preços ficar separado por mundo.</span>`)
     + (antigos && mundo ? `<div class="dica" style="margin-top:6px">Você tem <b>${antigos}</b> preços registrados antes da separação por mundo. <button class="btn btn-sm" id="emb-mover-antigos">Mover para ${esc(mundo)}</button></div>` : '');
   const b = $('emb-mover-antigos');
   if (b) b.addEventListener('click', async () => {
@@ -2329,14 +2348,14 @@ const deOutros = (lista, nome) => lista.filter((x) => (x.personagem || '').trim(
 // aviso de quem está em uso + quantos itens de outros personagens estão escondidos
 function htmlDonoDaLista(lista, nome, plural) {
   const outros = deOutros(lista, nome).length;
-  return `<div class="dica" style="margin:0 0 8px">${nome ? `Mostrando ${plural} de <b>${esc(nome)}</b> (o personagem em uso).` : `Nenhum personagem em uso: cadastre o seu em Configurações para vincular ${plural}.`}${outros ? ` ${outros} de outros personagens ficam escondidos até você usar o dono deles.` : ''}</div>`;
+  return `<div class="dica" style="margin:0 0 8px">${nome ? `Mostrando ${plural} de <b>${esc(nome)}</b> (o personagem em uso).` : `Nenhum personagem em uso: cadastre o seu em Personagem › Meus personagens para vincular ${plural}.`}${outros ? ` ${outros} de outros personagens ficam escondidos até você usar o dono deles.` : ''}</div>`;
 }
 // bloco dos antigos: cada um ganha um seletor de personagem e o botão Vincular
 function htmlAntigos(itens, tipo, linha, plural) {
   if (!itens.length) return '';
   const opts = MEUS.lista.map((p) => `<option value="${esc(p.nome)}" ${p.nome === MEUS.atual ? 'selected' : ''}>${esc(p.nome)}</option>`).join('');
   return `<h3 class="sub3" style="margin-top:16px">Antigos, sem personagem (${itens.length})</h3>
-    <div class="dica" style="margin:0 0 8px">Criados antes de existir o vínculo com o personagem. Escolha de quem é cada um; depois só aparece para esse personagem. ${MEUS.lista.length ? '' : 'Cadastre um personagem em Configurações primeiro.'}</div>
+    <div class="dica" style="margin:0 0 8px">Criados antes de existir o vínculo com o personagem. Escolha de quem é cada um; depois só aparece para esse personagem. ${MEUS.lista.length ? '' : 'Cadastre um personagem em Personagem › Meus personagens primeiro.'}</div>
     ${itens.map((x) => `<div class="roda-item">${linha(x)}${MEUS.lista.length ? `<div class="acoes"><select data-vinc-sel="${tipo}:${esc(x.id)}">${opts}</select>
       <button class="btn btn-sm" data-vincular="${tipo}:${esc(x.id)}">Vincular</button></div>` : ''}</div>`).join('')}`;
 }
@@ -2357,6 +2376,7 @@ const PERS_OUVINTES = [];
 let PERS_ATIVO = null;
 function sincronizarPersonagem() {
   trocarMundoEmb();
+  rodapePersonagem();
   if (MEUS.atual === PERS_ATIVO) return;
   PERS_ATIVO = MEUS.atual;
   PERS_OUVINTES.forEach((f) => { try { f(MEUS.atual); } catch (e) { console.error(e); } });
@@ -2399,11 +2419,11 @@ function montarListaPersonagens() {
     montarListaPersonagens(); montarSeletorPersonagem();
   }));
 }
-$('h-pers-gerenciar').addEventListener('click', () => { irPara('config'); $('pers-novo').focus(); });
-async function abrirConfiguracoes() {
-  montarRodasConfig();
-  montarSetsConfig();
-  if (typeof twLiveCarregar === 'function') twLiveCarregar();
+$('h-pers-gerenciar').addEventListener('click', () => { irPara('config', 'personagens'); $('pers-novo').focus(); });
+async function abrirConfiguracoes(secao) {
+  if (secao === 'sets') montarSetsConfig();
+  if (secao === 'live') twLiveCarregar();
+  if (secao !== 'personagens') return;
   montarListaPersonagens();
   $('pers-msg').textContent = 'Atualizando os levels no tibia.com...';
   MEUS = receberPersonagens(await api.meus_personagens(true));
@@ -2581,7 +2601,7 @@ function renderHunt() {
 function renderMembros(a) {
   return `<div class="card calmo" style="margin-top:18px"><div class="h-titulo"><h2 class="sub">Membros da party</h2>
     <span class="dica">clique no nome para tirar/voltar alguém da divisão</span></div>
-    <div class="tabela-wrap"><table class="tab"><tr><th>#</th><th>Membro</th><th class="r">Dano</th><th class="r">Dano/h</th><th class="r">Cura</th><th class="r">Cura/h</th><th class="r">Loot</th><th class="r">Supplies</th><th class="r">Balance</th><th class="r" title="Balance de cada um por hora, antes da divisão">Profit/h</th><th class="r">Ajuste</th></tr>
+    <div class="tabela-wrap"><table class="tab tab-membros"><tr><th>#</th><th>Membro</th><th class="r">Dano</th><th class="r">Dano/h</th><th class="r">Cura</th><th class="r">Cura/h</th><th class="r">Loot</th><th class="r">Supplies</th><th class="r">Balance</th><th class="r" title="Balance de cada um por hora, antes da divisão">Profit/h</th><th class="r">Ajuste</th></tr>
     ${a.membros.map((m, i) => `<tr class="${m.excluido ? 'fora' : ''}"><td class="dim">#${i + 1}</td>
       <td class="nome-membro" data-excluir="${esc(m.nome)}" title="${m.excluido ? 'Voltar para a divisão' : 'Tirar da divisão'}">${esc(m.nome)}${m.lider ? '<span class="tag tag-lider">líder</span>' : ''}${m.eu ? '<span class="tag tag-eu">você</span>' : ''}</td>
       <td class="r">${n(m.dano)} <span class="pct">(${m.dano_pct.toFixed(1)}%)</span></td><td class="r dim">${n(m.dano_h)}</td>
@@ -3443,7 +3463,7 @@ function desenharFormAudio() {
         <button class="btn btn-sm" id="auf-testar-barra" title="Mostra só a barra por 6 s">👁 Testar</button></div>
         <div class="dica" style="margin-top:4px">Barra correndo por cima do Tibia enquanto o timer conta (tamanho e posição logo abaixo).</div></div>
       <div><label class="campo-label" for="auf-cor">Cor do alerta e da barra</label><div class="linha-pasta" style="margin:0">
-        <input type="color" id="auf-cor" value="${corHex(t.cor)}" style="width:52px;height:36px;padding:0;border:2.5px solid var(--ink);border-radius:8px;background:none;cursor:pointer">
+        <input type="color" id="auf-cor" value="${corHex(t.cor)}" style="width:52px;height:36px;padding:0;border: 1px solid var(--borda);border-radius:8px;background:none;cursor:pointer">
         ${CORES_AU.map(([k, n2]) => `<span class="pilula" data-auf-cor="${k}" title="${n2}" style="padding:4px 9px;background:${corHex(k)};border-color:var(--ink)">&nbsp;</span>`).join('')}</div></div>
     </div>
     <div class="campos" style="margin-top:12px">
@@ -3717,11 +3737,6 @@ $('au-alerta-testar').addEventListener('click', () => {
   atualizarPreviaAudio();
   if (e.target.id !== 'au-alerta-testar') agendarTesteVivo();
 })));
-// saiu da aba Timers: para o teste
-document.addEventListener('click', (e) => {
-  const n = e.target.closest('.nav-item[data-pagina]');
-  if (auVivo && n && n.dataset.pagina !== 'audio') pararTesteVivo();
-});
 $('au-tv').addEventListener('click', async () => {
   const r = await api.audio_tv_perfis();
   if (!r.instalado && !r.perfis.length) { toast('Não achei o TibiaVision neste PC.', true); return; }
@@ -3767,7 +3782,7 @@ $('au-vol').addEventListener('input', () => {
 });
 $('au-parar').addEventListener('click', () => { pararTesteVivo(); api.audio_parar_todos(); toast('Contagens paradas.'); });
 
-// ================= hoje no Tibia (menu lateral) =================
+// ================= hoje no Tibia (rodapé) =================
 let DIA = null;
 const boostHtml = (rot, b) => b ? `<img src="${esc(b.imagem)}" alt=""><span class="txt"><small>${rot}</small><b>${esc(b.nome)}</b></span>` : '';
 function faltaTexto(ms) {
@@ -3897,8 +3912,9 @@ window.onFalhaAtualizacao = (d) => {
 // ================= janela: fixar por cima + transparência =================
 let janela = { por_cima: false, opacidade: 100, escala: 100 };
 let tJanela = null;
+const ligarChave = (nome, on) => { $('j-' + nome).setAttribute('aria-checked', String(on)); $('t-' + nome).classList.toggle('on', on); };
 function mostrarJanela() {
-  $('j-topo').classList.toggle('on', janela.por_cima);
+  ligarChave('topo', janela.por_cima);
   $('j-opac').value = janela.opacidade;
   $('j-opac-val').textContent = janela.opacidade + '%';
   $('j-esc').value = janela.escala;
@@ -3943,7 +3959,7 @@ async function alternarGadget() {
     aplicarJanela();
     const semBarra = await api.janela_moldura(!modoGadget);
     document.body.classList.toggle('gadget', modoGadget && semBarra);
-    $('j-gadget').classList.toggle('on', modoGadget);
+    ligarChave('gadget', modoGadget);
     toast(modoGadget ? 'Modo gadget: tamanho salvo e por cima do Tibia (duplo clique na faixa de cima volta ao normal)' : 'Janela normal');
   } finally {
     trocandoGadget = false;
@@ -3977,7 +3993,7 @@ async function iniciar() {
   janela = await api.janela_prefs();
   modoGadget = janela.modo === 'gadget';
   document.body.classList.toggle('gadget', modoGadget);
-  $('j-gadget').classList.toggle('on', modoGadget);
+  ligarChave('gadget', modoGadget);
   aplicarJanela();
   const d = await api.carregar();
   IMBS = d.imbuements; GRUPOS = d.grupos; estado = d.dados;
@@ -4024,7 +4040,6 @@ else window.addEventListener('pywebviewready', iniciar);
 <script src="obs_painel.js"></script>
 <script src="hunt_places.js"></script>
 <script src="task_items.js"></script>
-<div id="radio-mini" class="radio-mini" hidden><button class="btn btn-sm" id="radio-mini-open"><span id="radio-mini-channel">Brasil Hits</span></button><button class="btn btn-primary btn-sm" id="radio-mini-toggle" disabled>▶ Tocar</button></div>
 <script src="radio.js"></script>
 <script src="mirror.js"></script>
 <script src="voz.js"></script>
@@ -4036,6 +4051,6 @@ else window.addEventListener('pywebviewready', iniciar);
 <script src="admin_mensagens.js"></script>
 <script src="admin_comandos.js"></script>
 <script>PERS_OUVINTES.push(() => mirrorLoad()); window.addEventListener("pywebviewready", () => mirrorLoad());</script>
-<dialog id="apoio-dialog" class="apoio-dialog" aria-labelledby="apoio-titulo"><h2 id="apoio-titulo">Apoie o Tibia Tudo ☕</h2><p>Gostou das ferramentas? Sua contribuição ajuda a manter e melhorar o projeto. Qualquer valor é bem-vindo.</p><img class="apoio-qr" src="assets/brand/pix.png" alt="QR Code Pix para apoiar o Tibia Tudo"><p>Recebedor: <b>Pablo Zandonadi</b></p><label for="apoio-pix">Pix copia e cola</label><textarea id="apoio-pix" readonly spellcheck="false">00020126580014BR.GOV.BCB.PIX0136361fa425-8509-45c1-bf3f-b7ffe03417e25204000053039865802BR5915Pablo Zandonadi6009SAO PAULO62140510zsHJv5VizV630498CD</textarea><p id="apoio-status" role="status"></p><button class="btn btn-primary" id="apoio-copiar">Copiar Pix</button> <button class="btn" id="apoio-fechar">Fechar</button><p class="dica">Contribuição voluntária. Confira o recebedor no seu banco antes de confirmar.</p><p class="dica">Sprites: Lupus Aurelius (Dice) e Makadamia (Coffee), via Tibia Fanart.</p></dialog>
+
 </body>
 </html>
