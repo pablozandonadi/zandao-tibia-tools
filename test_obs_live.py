@@ -218,12 +218,51 @@ class AtualizarNoObsTests(unittest.TestCase):
 
 
 class PainelTests(unittest.TestCase):
+    def setUp(self):
+        import web_api
+        admin = patch.object(web_api, '_recurso_dono', side_effect=lambda nome: nome == 'admin_ia' and self.admin)
+        self.admin = True
+        admin.start()
+        self.addCleanup(admin.stop)
+
+    def test_quem_nao_e_administrador_nao_ve_nem_liga(self):
+        import os
+        import tempfile
+        import web_api
+        self.admin = False
+        with tempfile.TemporaryDirectory() as pasta, patch.object(web_api, 'PREFS_PATH', os.path.join(pasta, 'preferencias.json')), \
+                patch.object(obs_live, 'ligar') as ligar, patch.object(obs_live, 'avisar_obs') as avisar, patch.object(obs_live, 'conexao_obs') as conexao:
+            api = web_api.API.__new__(web_api.API)
+            self.assertEqual(api.obs_estado(), {'liberado': False})   # nem o endereço nem se há OBS neste PC
+            r = api.obs_ligar(True)
+            self.assertFalse(r['liberado'])
+            self.assertIn('administrador', r['erro'])
+            web_api.obs_ao_abrir({'obs_live': True})   # estava ligada antes desta regra: não religa sozinha
+            self.assertNotIn('obs_live', web_api.ler_prefs())
+        for chamada in (ligar, avisar, conexao):
+            chamada.assert_not_called()
+
+    def test_ao_abrir_o_app_so_religa_para_o_administrador_que_deixou_ligada(self):
+        import versao
+        import web_api
+        porta = versao.porta_obs(versao.CANAL_APP)
+        with patch.object(obs_live, 'ligar', return_value=True) as ligar, patch.object(obs_live, 'avisar_obs') as avisar:
+            web_api.obs_ao_abrir({})
+            ligar.assert_not_called()
+            web_api.obs_ao_abrir({'obs_live': True})
+            ligar.assert_called_once_with(porta)
+            avisar.assert_called_once_with(porta)
+        with patch.object(obs_live, 'ligar', return_value=False), patch.object(obs_live, 'avisar_obs') as avisar:
+            web_api.obs_ao_abrir({'obs_live': True})   # porta ocupada
+            avisar.assert_not_called()
+
     def test_tela_sabe_se_o_websocket_esta_ligado_sem_ver_a_senha(self):
         import web_api
         api = web_api.API.__new__(web_api.API)
         with patch.object(overlay, 'cliente_do_tibia', return_value=None):
             with patch.object(obs_live, 'conexao_obs', return_value={'ativo': True, 'porta': 4455, 'senha': 'segredo'}):
                 r = api.obs_estado()
+            self.assertTrue(r['liberado'])
             self.assertEqual(r['obs'], {'ativo': True})
             self.assertNotIn('segredo', json.dumps(r))
             with patch.object(obs_live, 'conexao_obs', return_value=None):

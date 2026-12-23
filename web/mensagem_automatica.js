@@ -11,6 +11,7 @@ async function maAtualizar(){
   const menu=document.getElementById('mensagens-menu');if(menu)menu.hidden=r.mensagens_automaticas!==true;
   // o menu Admin se mostra sozinho: o app só informa "liberado" quando o arquivo de liberação existe
   if(typeof window.adminIaCarregar==='function')window.adminIaCarregar();
+  if(typeof window.obsLiveCarregar==='function')window.obsLiveCarregar();
  }catch(e){/* sem a ponte do app (ou falha): o menu fica escondido */}
 }
 let maAbrindo=false;

@@ -81,11 +81,19 @@ def _recurso_dono(nome):
 
 
 def _obs_liberado():
-    """Timers "Ler do OBS": só para quem ativou o código de administrador (o mesmo que abre o menu Admin)."""
+    """Timers "Ler do OBS" e Live no OBS: só para quem ativou o código de administrador (o mesmo que abre o menu Admin)."""
     return _recurso_dono('admin_ia')
 
 
 SEM_OBS_ADMIN = {"ok": False, "erro": "Ler do OBS é só para o administrador."}
+
+
+def obs_ao_abrir(prefs):
+    """A Live no OBS estava ligada quando o app fechou: volta sozinha (só para o administrador)."""
+    if prefs.get("obs_live") and _obs_liberado():
+        porta = versao.porta_obs(versao.CANAL_APP)
+        if obs_live.ligar(porta):
+            obs_live.avisar_obs(porta)   # OBS aberto antes do app: a fonte recarrega e aparece
 
 
 IMBUEMENTS_PATH = os.path.join(install_dir(), "data", "imbuements.json")
@@ -403,16 +411,20 @@ class API:
     def mirror_selecionar(self, modo, id=""):
         return self._mirror_chamar("selecionar", modo, id)
 
-    # ================= Live no OBS (obs_live.py + web/obs.js) =================
+    # ================= Live no OBS (obs_live.py + web/obs.js): só para o administrador =================
     def obs_estado(self):
+        if not _obs_liberado():
+            return {"liberado": False}
         import overlay
         cliente = overlay.cliente_do_tibia() if os.name == "nt" else None
         obs = obs_live.conexao_obs()   # a senha não vai para a tela: só se o app achou o OBS e se o WebSocket está ligado
-        return {**obs_live.painel(), "endereco": f"http://127.0.0.1:{versao.porta_obs(versao.CANAL_APP)}/obs",
+        return {"liberado": True, **obs_live.painel(), "endereco": f"http://127.0.0.1:{versao.porta_obs(versao.CANAL_APP)}/obs",
                 "tibia": {"w": cliente[2], "h": cliente[3]} if cliente else None,
                 "obs": {"ativo": obs["ativo"]} if obs else None}
 
     def obs_ligar(self, ligar):
+        if not _obs_liberado():
+            return {"liberado": False, "erro": "A Live no OBS é só para o administrador."}
         porta = versao.porta_obs(versao.CANAL_APP)
         if ligar:
             ok = obs_live.ligar(porta)

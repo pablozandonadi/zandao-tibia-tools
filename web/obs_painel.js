@@ -1,6 +1,7 @@
 /* Configurações › Live (Twitch e OBS): liga o servidor local (obs_live.py) e monta o endereço da Fonte de navegador.
    A senha do WebSocket a página pede ao app, que lê do próprio OBS. Só quando o app não acha o OBS (ex.: OBS portátil)
-   aparece o campo da senha: ela entra no endereço copiado, depois do # (nenhum servidor recebe), e não é salva. */
+   aparece o campo da senha: ela entra no endereço copiado, depois do # (nenhum servidor recebe), e não é salva.
+   Só para o administrador: para os outros o app responde {liberado: false} e nada do OBS aparece (classe so-obs do layout.css). */
 (function () {
   'use strict';
   const raiz = () => document.getElementById('obs-live');
@@ -9,6 +10,13 @@
 
   const wsTexto = () => (est.obs && est.obs.ativo ? '✓ Está ativado.' : 'Ainda está desligado.');
   const tamanho = () => (est && est.tibia ? `${est.tibia.w} × ${est.tibia.h}` : 'abra o Tibia para ver');
+  function liberar(sim) {
+    document.querySelector('.app').classList.toggle('com-obs', sim);
+    if (!sim) return;
+    const n = document.querySelector('.nav-item[data-secao="live"]');
+    n.querySelector('.txt').textContent = 'Live (Twitch e OBS)'; n.title = 'Extensão da Twitch e barras no OBS';
+    n.dataset.antes = 'Configurações › Live na Twitch e Mirror › Live no OBS';
+  }
   function desenhar() {
     const r = raiz();
     if (!r || !est) return;
@@ -34,6 +42,8 @@
     if (!api() || !raiz()) return;
     const antes = est && est.ligado;
     try { est = await api().obs_estado(); } catch (e) { return; }
+    liberar(est.liberado === true);
+    if (!est.liberado) { raiz().innerHTML = ''; return; }
     const achouObs = !document.getElementById('obs-senha');
     if (antes === est.ligado && document.getElementById('obs-status') && achouObs === Boolean(est.obs)) {   // só atualiza os textos: não apaga a senha que está sendo digitada
       document.getElementById('obs-status').textContent = est.status || 'ainda não abriu no OBS';
@@ -49,6 +59,7 @@
     const endereco = est.endereco + (senha ? '#senha=' + encodeURIComponent(senha) : '');
     (await api().copiar(endereco)) ? toast('Endereço copiado: cole na URL da Fonte de navegador do OBS.') : toast('Não consegui copiar.', true);
   });
+  window.obsLiveCarregar = carregar;   // ativar o código de acesso chama de novo
   window.addEventListener('pywebviewready', carregar);
   setInterval(() => { if (raiz() && raiz().offsetParent) carregar(); }, 3000);   // só com a página da Live aberta
 })();

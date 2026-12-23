@@ -3,6 +3,7 @@
 body { container: app / inline-size; }
 .app { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); height: 100%; position: relative; }
 .app [hidden] { display: none; }
+.app:not(.com-obs) .so-obs { display: none; } /* Live no OBS: só o administrador (obs_painel.js) */
 .zt-topo, .zt-topo *, .zt-lado, .zt-lado *, .zt-rodape, .zt-rodape * { -webkit-user-select: none; user-select: none; }
 .zt-lado input { -webkit-user-select: text; user-select: text; }
 .zt-topo button, .zt-rodape button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }

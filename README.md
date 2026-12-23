@@ -13,7 +13,7 @@ O menu fica em cima; ao lado aparece o submenu de cada um. O botão **?** do top
 | **Guild** | **Guild Stats** (XP, mortes e rankings), **Character Track** e, para quem tem acesso, **Mensagens no WhatsApp**. |
 | **Ferramentas** | **Timers de áudio** (uma tecla do Tibia começa a contagem e o app toca um som no fim), **Timers gerais**, **Mirror**, **Prints** (organiza as screenshots), **Rádio** e **Networking**. |
 | **Assistente** | Chat: Local Chat, Server Log, Help e Tudo IA. |
-| **Engrenagem** | Janela e aparência, Live (Twitch e OBS), IA do chat, Código de acesso, Backup, Versão e atualização, Apoiar o projeto e Comunidade. |
+| **Engrenagem** | Janela e aparência, Live na Twitch, IA do chat, Código de acesso, Backup, Versão e atualização, Apoiar o projeto e Comunidade. |
 
 No rodapé ficam o personagem em uso, boss e criatura do dia, Rashid, server save, a rádio e a versão.
 

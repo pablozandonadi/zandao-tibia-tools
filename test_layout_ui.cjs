@@ -22,7 +22,7 @@ const STUBS = `
       const url = new URL(r.request().url()), arq = path.join(WEB, decodeURIComponent(url.pathname));
       if (url.hostname !== 'app.test' || !fs.existsSync(arq)) return r.fulfill({ status: 404, body: '' });
       if (!arq.endsWith('index.html')) return r.fulfill({ path: arq });
-      const html = fs.readFileSync(arq, 'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (t) => (/layout\.js|novidades\.js/.test(t) ? t : '')).replace('</body>', `<script>${STUBS}</script></body>`);
+      const html = fs.readFileSync(arq, 'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (t) => (/layout\.js|novidades\.js|obs_painel\.js/.test(t) ? t : '')).replace('</body>', `<script>${STUBS}</script></body>`);
       return r.fulfill({ contentType: 'text/html; charset=utf-8', body: html });
     });
     await page.goto('http://app.test/index.html');
@@ -81,7 +81,19 @@ const STUBS = `
       await page.click('#onde-fechar');
     }
     await page.click('#t-ajuda'); await page.click('.nov-onde summary'); assert.ok(await page.locator('#onde-lista tr').count() >= 30);
-    await page.click('#onde-lista [data-ir="config:live"]'); assert.equal(await page.locator('#onde-dialog').evaluate((d) => d.open), false); assert.equal(await ve('#obs-live'), true);
+    await page.click('#onde-lista [data-ir="config:live"]'); assert.equal(await page.locator('#onde-dialog').evaluate((d) => d.open), false);
+
+    // Live no OBS: só o administrador vê o cartão, o nome no menu e o atalho dentro do Mirror
+    const live = async () => { await page.evaluate(() => irPara('config', 'live')); return [await titulo(), await ve('#cfg-twitch-live'), await ve('#obs-live')]; };
+    const noMirror = async () => { await page.evaluate(() => irPara('mirror')); return ve('#page-mirror [data-ir="config:live"]'); };
+    const falaObs = () => page.evaluate(() => { document.getElementById('t-ajuda').click(); const t = document.getElementById('onde-dialog').textContent; document.getElementById('onde-fechar').click(); return /OBS/.test(t) || /OBS/.test(document.querySelector('.nav-item[data-secao=live]').outerHTML); });
+    const comPonte = (estado) => page.evaluate(async (e) => { window.pywebview = { api: { obs_estado: async () => e } }; await obsLiveCarregar(); }, estado);
+    const comum = ['Live na Twitch', true, false], dono = ['Live (Twitch e OBS)', true, true];
+    assert.deepEqual(await live(), comum); assert.equal(await noMirror(), false);
+    await comPonte({ liberado: false }); assert.deepEqual(await live(), comum); assert.equal(await noMirror(), false); assert.equal(await falaObs(), false, 'nada de OBS nas novidades nem no menu');
+    await page.evaluate(() => irPara('config')); await page.fill('#cfg-busca', 'obs'); assert.ok(!(await achados()).includes('Live na Twitch')); await page.fill('#cfg-busca', '');
+    await comPonte({ liberado: true, ligado: false, endereco: '', tibia: null, obs: null, status: '' });
+    assert.deepEqual(await live(), dono); assert.match(await page.locator('#obs-live').innerText(), /Ligar a Live no OBS/); assert.equal(await noMirror(), true);
 
     // janela estreita / modo gadget: gaveta com tudo, e nada passa da largura
     for (const width of [300, 340, 700, 801, 960, 1320]) {

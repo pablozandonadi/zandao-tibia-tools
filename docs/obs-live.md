@@ -2,6 +2,10 @@
 
 Mostra na live o que o app desenha por cima do Tibia: barras dos timers (UE, utamo…), avisos de texto, brilho e nome dos Mirrors, e o item de cada Mirror.
 
+## Só para o administrador
+
+Mesma trava do "Ler do OBS" dos Timers (`web_api._obs_liberado`, código de administrador ativado nesta instalação). Sem ela, `obs_estado` responde só `{"liberado": false}`, `obs_ligar` recusa, a preferência `obs_live` não religa ao abrir (`obs_ao_abrir`) e a tela não cita o OBS: o que é `so-obs` só aparece com `.app.com-obs` (`web/obs_painel.js`). A Beta e a original têm liberações separadas.
+
 ## Como funciona
 
 - **Por que não capturar a tela:** o cliente do Tibia usa `WDA_MONITOR` (afinidade de exibição). Captura de monitor ou de janela mostra o jogo preto, e o item dentro do Mirror também (é uma miniatura DWM do Tibia). Só a **Captura de jogo** do OBS mostra o Tibia. Não contornar essa proteção.

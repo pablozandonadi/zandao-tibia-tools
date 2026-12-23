@@ -792,7 +792,7 @@
         <input type="search" id="cfg-busca" placeholder="Buscar configuração" aria-label="Buscar configuração">
         <p class="dica" id="cfg-busca-nada" hidden>Nada com esse nome nas configurações.</p>
         <div class="nav-item" role="button" tabindex="0" data-pagina="config" data-secao="janela" data-antes="Pé do menu lateral (fixar, transparência, tamanho e modo gadget)" title="Fixar por cima, transparência, tamanho e modo gadget"><img class="nav-icon" src="assets/items/1ba0f93f744e2447eb2e.gif" alt=""><span class="txt">Janela e aparência</span></div>
-        <div class="nav-item" role="button" tabindex="0" data-pagina="config" data-secao="live" data-antes="Configurações › Live na Twitch e Mirror › Live no OBS" title="Extensão da Twitch e barras no OBS"><img class="nav-icon" src="assets/items/2d897b3f2e50ccc00a6b.gif" alt=""><span class="txt">Live (Twitch e OBS)</span></div>
+        <div class="nav-item" role="button" tabindex="0" data-pagina="config" data-secao="live" data-antes="Configurações › Live na Twitch e Mirror" title="Extensão da Twitch"><img class="nav-icon" src="assets/items/2d897b3f2e50ccc00a6b.gif" alt=""><span class="txt">Live na Twitch</span></div>
         <div class="nav-item" role="button" tabindex="0" data-pagina="config" data-secao="ia" data-antes="Configurações › Acesso online do chat" title="Código individual e ativar a IA"><img class="nav-icon" src="assets/items/118f345d254ebccbddf3.gif" alt=""><span class="txt">IA do chat</span></div>
         <div class="nav-item" role="button" tabindex="0" data-pagina="config" data-secao="codigo" data-antes="Configurações › Tenho um código de acesso" title="Ativar um recurso que exige código"><img class="nav-icon" src="assets/items/9250bf2b6110c943ca92.gif" alt=""><span class="txt">Código de acesso</span></div>
         <div class="nav-item" role="button" tabindex="0" data-pagina="config" data-secao="backup" data-antes="Configurações › Backup de tudo" title="Exportar e restaurar"><img class="nav-icon" src="assets/items/d62f27058bd8457d2770.gif" alt=""><span class="txt">Backup</span></div>
@@ -815,7 +815,7 @@
       </div>
       <div id="ti-result" aria-live="polite" style="margin-top:16px"></div>
     </section>
-    <section class="page" id="page-mirror"><div id="mirror-root"></div><p class="dica" style="margin-top:16px">Para os Mirrors aparecerem na sua live: <button type="button" class="btn btn-sm" data-ir="config:live">Abrir Live no OBS</button></p></section>
+    <section class="page" id="page-mirror"><div id="mirror-root"></div><p class="dica so-obs" style="margin-top:16px">Para os Mirrors aparecerem na sua live: <button type="button" class="btn btn-sm" data-ir="config:live">Abrir Live no OBS</button></p></section>
     <section class="page" id="page-radio">
       <div class="radio-panel">
         <h2>📻 Brasil Hits</h2><p>Rádio ao vivo para acompanhar sua hunt.</p>
@@ -1391,7 +1391,7 @@
           <p class="dica" style="margin:0 0 10px">Para quem usa a extensão <b>Tibia Tudo Equipamentos</b> na live: ligue uma vez com a sua conta da Twitch e o botão <b>📤 Mandar para a live</b> (nos sets e nas rodas) troca o set, a roda e a proficiência na extensão na hora, sem colar código. Os quadrados que você arrumou na extensão continuam no lugar; os itens vão sempre para os espaços do painel de equipamento.</p>
           <div id="twitch-live"></div>
         </div>
-        <div class="card" id="obs-live" data-secao="live"></div>
+        <div class="card so-obs" id="obs-live" data-secao="live"></div>
 
         <div class="card" id="cfg-sets" data-secao="sets">
           <p class="dica" style="margin:0 0 10px">Monte o conjunto de itens que você usa (capacete, armadura, arma...) com os embuimentos de cada um. Na aba Hunt Analyser você escolhe qual set usou em cada hunt e depois compara qual compensa mais. Os itens vêm da TibiaWiki.</p>
