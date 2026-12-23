@@ -215,9 +215,10 @@ class PaginationTests(unittest.TestCase):
  def fixture(self,records=1000,mutate=None):
   calls=[]
   def get(url,limit):
+   self.assertTrue(url.startswith('https://api.tibiadata.com/v5/highscores/'),url)
    number=int(url.rsplit('/',1)[1]);calls.append(number);pages=(records+49)//50
    rows=[{'rank':i,'name':'Player '+chr(65+(i//676)%26)+chr(65+(i//26)%26)+chr(65+i%26),'world':'Antica','vocation':'Knight','level':500+i,'value':100000+i} for i in range((number-1)*50+1,min(number*50,records)+1)]
-   data={'highscores':{'world':'Antica','category':'experience','vocation':'all','highscore_page':{'current_page':number,'total_pages':pages,'total_records':records},'highscore_list':rows},'information':{'api':{'version':4},'status':{'http_code':200},'timestamp':NOW.isoformat()}}
+   data={'highscores':{'world':'Antica','category':'experience','vocation':'all','highscore_page':{'current_page':number,'total_pages':pages,'total_records':records},'highscore_list':rows},'information':{'api':{'version':5},'status':{'http_code':200},'timestamp':NOW.isoformat()}}
    if mutate:mutate(data,number)
    return json.dumps(data).encode()
   return get,calls
@@ -234,7 +235,8 @@ class PaginationTests(unittest.TestCase):
   def old(d,n):d['information']['timestamp']=(NOW-timedelta(hours=2)).isoformat()
   def bad_total(d,n):d['highscores']['highscore_page']['total_records']=1001
   def negative(d,n):d['highscores']['highscore_list'][0]['value']=-1
-  for mutate in (missing,duplicate,wrong_world,wrong_category,old,bad_total,negative):
+  def old_api(d,n):d['information']['api']['version']=4
+  for mutate in (missing,duplicate,wrong_world,wrong_category,old,bad_total,negative,old_api):
    with self.subTest(mutate=mutate.__name__):
     get,_=self.fixture(100,mutate)
     with self.assertRaises(ValueError):tibiadata('Antica',NOW,get)

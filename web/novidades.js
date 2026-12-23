@@ -1,6 +1,7 @@
 // O que mudou em cada versão, para o botão ? do topo. A mais nova em cima, um comentário curto, só o que o usuário percebe.
 // Em toda mudança na develop: a primeira linha é a próxima versão original (a última publicada + 1). Se ela já existe, complete o texto.
 const NOVIDADES = [
+  { versao: '1.0.68', data: '23/12/2026', texto: 'Busca de personagens volta a responder: o app passou para a versão nova da TibiaData, de onde vêm os dados do Tibia.' },
   { versao: '1.0.67', data: '18/12/2026', texto: 'Layout novo: menu em cima, submenu ao lado, Configurações separadas, Apoiar o projeto, Comunidade e este quadro de novidades. Guild Stats avisa quando o site recusa o acesso.' },
   { versao: '1.0.66', data: '15/12/2026', texto: 'Timers “Item no slot”: reconhece colares com o desenho colado no número.' },
   { versao: '1.0.65', data: '15/12/2026', texto: 'Timers “Item no slot”: avisa na hora em que o colar acaba.' },

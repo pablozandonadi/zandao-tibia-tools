@@ -237,7 +237,7 @@ class MonitorTest(unittest.TestCase):
             first=self.monitor.guild('Example Guild');second=self.monitor.guild('Example Guild')
             self.assertEqual(first,second);self.assertEqual(1,fetch.call_count);self.assertEqual(1,gate.call_count)
         self.now+=301
-        with patch('monitor_personagens.tibia_info._get_json',side_effect=HTTPError('https://api.tibiadata.com/v4/guild/Example',429,'limit',{'Retry-After':'600'},None)):
+        with patch('monitor_personagens.tibia_info._get_json',side_effect=HTTPError('https://api.tibiadata.com/v5/guild/Example',429,'limit',{'Retry-After':'600'},None)):
             stale=self.monitor.guild('Example Guild')
         self.assertTrue(stale['velho']);self.assertEqual(self.now+600,self.monitor.network_until)
         with patch('monitor_personagens.tibia_info._get_json') as fetch:
@@ -376,7 +376,7 @@ class MonitorTest(unittest.TestCase):
         calls = []
         def limited(world):
             calls.append(world)
-            raise HTTPError('https://api.tibiadata.com/v4/world/Antica', 429, 'limit', {'Retry-After': '600'}, None)
+            raise HTTPError('https://api.tibiadata.com/v5/world/Antica', 429, 'limit', {'Retry-After': '600'}, None)
         self.monitor.fetch_world = limited
         self.now += 60
         self.monitor._scan_world()
@@ -402,7 +402,7 @@ class MonitorTest(unittest.TestCase):
 
     def test_backoffs_concorrentes_nunca_encurtam_pausa_global(self):
         def fail(seconds):
-            error = HTTPError('https://api.tibiadata.com/v4/world/Antica', 503, 'unavailable', {'Retry-After': str(seconds)}, None)
+            error = HTTPError('https://api.tibiadata.com/v5/world/Antica', 503, 'unavailable', {'Retry-After': str(seconds)}, None)
             return self.monitor._failure(error)
         with ThreadPoolExecutor(max_workers=8) as pool:
             list(pool.map(fail, [300, 600, 900, 300, 600, 300] * 10))

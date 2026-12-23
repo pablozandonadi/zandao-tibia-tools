@@ -22,7 +22,7 @@ BASE_DIR = data_dir()
 
 CACHE_PATH = os.path.join(BASE_DIR, "cache_monstros.json")
 WIKI = "https://tibia.fandom.com/api.php"
-TIBIADATA = "https://api.tibiadata.com/v4"
+TIBIADATA = "https://api.tibiadata.com/v5"
 HEADERS = {"User-Agent": "ZandaoTibiaTools/1.0 (+desktop app)"}
 TIMEOUT = 15
 VALIDADE_LISTA = 7 * 86400       # lista de criaturas do TibiaData

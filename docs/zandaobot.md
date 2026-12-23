@@ -10,12 +10,12 @@ Abra ZandaoBot no menu. O padrão é o mundo do personagem escolhido em Usar. Pe
 
 - Rashid e server save: tibia_info, com virada às 10h de Berlim e horário de verão europeu.
 - Criatura e boss boostados: TibiaData, cache diário existente e aviso quando atrasado ou sem conexão.
-- Mundo e sugestões: TibiaData /v4/world/{nome} e /v4/worlds. Cache separado por mundo; consulta anterior identificada após falha.
+- Mundo e sugestões: TibiaData /v5/world/{nome} e /v5/worlds. Cache separado por mundo; consulta anterior identificada após falha.
 - Dream Court: API pública MediaWiki de TibiaWiki, lendo Template:Dream Scar Boss/Offsets e Template:Dream Scar Boss com data da revisão. Calcula a previsão pelo dia do Tibia e pelo ajuste específico do mundo. O boss é identificado como previsto: server saves extras podem deslocar a rotação. Mundos marcados Uncertain na Wiki recebem aviso; mundo sem regra retorna indisponível. Alterações não reconhecidas da fórmula falham em vez de executar código remoto ou aplicar uma regra antiga.
 - Yasir: TibiaTrade /trpc/world.list resolve o mundo; /trpc/miniWorldChange.listActive consulta as mudanças ativas daquele mundo. Oriental Trader identifica presença. Ausência só é exibida para resposta válida, com lista completa recebida. Cidade não é fornecida pela fonte: o painel informa isso e sugere verificar Carlin, Ankrahmun ou Liberty Bay. A fonte não expõe horário de coleta no jogo; o horário mostrado é o da consulta do aplicativo.
 - Outras Mini World Changes: nomes das mudanças ativas do mundo consultado.
 - Calendário: TibiaCalendar publica um bundle compacto em seu CDN e /api/trpc/events.listDelta fornece alterações ao vivo. O app obtém os metadados da página e mescla o delta por id; falha no delta não apresenta o snapshot antigo como atual. Notícias são excluídas do calendário. Eventos ativos e próximos 60 dias têm início, fim e abrangência explícita. Eventos de server save terminam no SS da data final (limite exclusivo). Eventos de outros mundos não aparecem no mundo pesquisado.
-- Avisos específicos do mundo: TibiaData /v4/news/newsticker, filtrado pelo nome completo do mundo. Eventos de compensação podem estar somente em notícias; a ausência no calendário não prova ausência de evento específico.
+- Avisos específicos do mundo: TibiaData /v5/news/newsticker, filtrado pelo nome completo do mundo. Eventos de compensação podem estar somente em notícias; a ausência no calendário não prova ausência de evento específico.
 - Últimos anúncios: publicações community de /v4/news/latest, separadas do calendário. world_quest_titles é histórico de conquistas e nunca é tratado como evento ativo.
 
 Fontes: https://docs.tibiadata.com/ ; https://tibia.fandom.com/wiki/Dream_Scar/Boss_of_the_Day ; https://tibiatrade.gg/mini-world-changes ; https://tibiacalendar.com/en/calendar . Regras da TibiaWiki: conteúdo CC BY-SA, fonte/revisão identificadas no painel. Nenhum script remoto, token, credencial ou dado premium é usado.
@@ -68,7 +68,7 @@ Gerar mensagem do dia combina dados atuais, calendário e observação manual v�
 
 ## Kill Statistics como evidência da Dream Court
 
-O card Dream Court oferece as mortes dos cinco bosses diários em Last Day e Last Week, via TibiaData `/v4/killstatistics/{mundo}`. Usa `last_day_killed` e `last_week_killed` (bosses mortos por jogadores), nunca os campos `players_killed`. Contagem zero é diferente de campo ausente ou inválido, mostrado como indisponível. A estatística não inclui Faceless Bane nem The Nightmare Beast, encontros separados da rotação diária.
+O card Dream Court oferece as mortes dos cinco bosses diários em Last Day e Last Week, via TibiaData `/v5/killstatistics/{mundo}`. Usa `last_day_killed` e `last_week_killed` (bosses mortos por jogadores), nunca os campos `players_killed`. Contagem zero é diferente de campo ausente ou inválido, mostrado como indisponível. A estatística não inclui Faceless Bane nem The Nightmare Beast, encontros separados da rotação diária.
 
 As contagens complementam a previsão existente e não alteram nem confirmam o boss atual. Last Day não equivale necessariamente ao último intervalo entre server saves; zero mortes não prova indisponibilidade. A mensagem do dia inclui as contagens atuais com esse limite explícito e omite cache anterior após falha.
 

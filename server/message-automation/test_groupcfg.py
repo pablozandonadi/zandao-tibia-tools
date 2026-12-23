@@ -3,11 +3,13 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
+from unittest.mock import patch
+from urllib.error import HTTPError
 from cryptography.fernet import Fernet
 from automation.botcmds import Bot, HELP
 from automation.commands import Commander
 from automation.domain import UTC, Invalid
-from automation.groupcfg import GroupConfig, parse_duration, duration_text
+from automation.groupcfg import GroupConfig, default_guild_exists, parse_duration, duration_text
 from automation.store import Store
 from automation.transport import FakeTransport
 
@@ -23,6 +25,16 @@ class DurationTests(unittest.TestCase):
         for bad in ('2', '86401', '25h', '0', '', 'abc', '1,5m', '-3', '1d', '9999999'):
             with self.assertRaises(Invalid, msg=bad): parse_duration(bad)
         self.assertEqual([duration_text(x) for x in (30, 120, 3600, 90, 7200)], ['30 s', '2 min', '1 h', '90 s', '2 h'])
+
+
+class GuildExistsTests(unittest.TestCase):
+    def test_404_diz_que_nao_existe_e_falha_da_fonte_nao_afirma_nada(self):
+        error = lambda code: HTTPError('https://api.tibiadata.com/v5/guild/X', code, 'x', None, None)
+        for effect, expected in ((error(404), False), (error(502), None), (error(429), None), (OSError('sem internet'), None)):
+            with self.subTest(effect=effect), patch('automation.groupcfg.tibia_json', side_effect=effect):
+                self.assertIs(default_guild_exists('X'), expected)
+        with patch('automation.groupcfg.tibia_json', return_value={'guild': {'name': 'X'}}):
+            self.assertIs(default_guild_exists('X'), True)
 
 
 class GroupConfigTests(unittest.TestCase):

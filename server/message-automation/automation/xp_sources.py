@@ -88,10 +88,10 @@ def valid_rows(rows):
 def tibiadata(world,now,get=public_get):
     """Só retorna depois de validar a paginação inteira e os tempos upstream."""
     def page(number):
-        data=json.loads(get('https://api.tibiadata.com/v4/highscores/'+quote(world)+'/experience/all/'+str(number),262144))
+        data=json.loads(get('https://api.tibiadata.com/v5/highscores/'+quote(world)+'/experience/all/'+str(number),262144))
         h=data.get('highscores',{});meta=h.get('highscore_page',{});info=data.get('information',{})
         if h.get('world','').casefold()!=world.casefold() or h.get('category')!='experience' or h.get('vocation')!='all': raise ValueError('Categoria ou mundo divergente.')
-        if info.get('api',{}).get('version')!=4 or info.get('status',{}).get('http_code')!=200: raise ValueError('API indisponível.')
+        if info.get('api',{}).get('version')!=5 or info.get('status',{}).get('http_code')!=200: raise ValueError('API indisponível.')
         stamp=datetime.fromisoformat(info['timestamp'].replace('Z','+00:00'))
         if stamp.tzinfo is None or not -120<=now.timestamp()-stamp.timestamp()<=UPSTREAM_MAX_AGE: raise ValueError('Publicação TibiaData antiga.')
         if any(type(meta.get(k)) is not int for k in ('current_page','total_pages','total_records')): raise ValueError('Paginação inválida.')

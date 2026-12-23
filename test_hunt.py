@@ -942,6 +942,22 @@ FICHA_TIBIA_COM = (  # trecho real da página do personagem no tibia.com (12/202
     '<div>Character Information</div>')
 
 
+class TestVersaoTibiaData(unittest.TestCase):
+    """A v4 da TibiaData acaba em 31/12/2026: nenhum arquivo do app ou do servidor pode voltar a apontar para ela."""
+
+    def test_todo_o_codigo_usa_a_v5(self):
+        import re
+        raiz = os.path.dirname(os.path.abspath(__file__))
+        achados = {}
+        for pasta in (raiz, os.path.join(raiz, "server", "message-automation", "automation")):
+            for nome in os.listdir(pasta):
+                if nome.endswith(".py") and not nome.startswith("test_"):
+                    with open(os.path.join(pasta, nome), encoding="utf-8") as f:
+                        for versao in re.findall(r"api\.tibiadata\.com/(v\d+)", f.read()):
+                            achados.setdefault(versao, set()).add(nome)
+        self.assertEqual(achados, {"v5": {"tibia_info.py", "monstros.py", "xp_sources.py"}})
+
+
 class TestBuscaPersonagem(unittest.TestCase):
     """O TibiaData já ficou fora do ar só na busca de personagem (502): aí o app lê o tibia.com direto."""
 

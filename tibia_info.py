@@ -25,7 +25,7 @@ from app_paths import data_dir, install_dir, resource_dir
 BASE_DIR = data_dir()
 
 CACHE_PATH = os.path.join(BASE_DIR, "cache_tibia.json")
-TIBIADATA = "https://api.tibiadata.com/v4"
+TIBIADATA = "https://api.tibiadata.com/v5"
 TIBIA_COM_PERSONAGEM = "https://www.tibia.com/community/?subtopic=characters&name="
 HEADERS = {"User-Agent": "ZandaoTibiaTools/1.0 (+desktop app)"}
 

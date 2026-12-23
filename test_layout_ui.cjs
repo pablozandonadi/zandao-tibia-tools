@@ -72,7 +72,10 @@ const STUBS = `
     assert.match(await page.locator('.rp-pers').innerText(), /Knight Um\s*Level 100 · Elite Knight · Rasteibra/);
     await page.click('.rp-pers'); assert.equal(await titulo(), 'Meus personagens');
     await page.click('#cafe-apoio'); assert.equal(await ve('#apoio-pix'), true);
-    for (const [v, nome, selo] of [['1.0.66-beta.1.1', 'Tibia Tudo Beta · v1.0.66-beta.1.1', /^v1\.0\.67.*em teste nesta Beta/s], ['1.0.66', 'Tibia Tudo (versão original) · v1.0.66', /^v1\.0\.66.*instalada/s], ['1.0.67', 'Tibia Tudo (versão original) · v1.0.67', /^v1\.0\.67.*instalada/s]]) {
+    // as duas linhas mais novas de novidades.js: a próxima original (em teste na Beta) e a última publicada
+    const [nova, base] = [...fs.readFileSync(path.join(__dirname, 'web', 'novidades.js'), 'utf8').matchAll(/versao: '([\d.]+)'/g)].map((m) => m[1]);
+    const linha = (v, selo) => new RegExp('^v' + v.replaceAll('.', '\\.') + '.*' + selo, 's');
+    for (const [v, nome, selo] of [[base + '-beta.1.1', `Tibia Tudo Beta · v${base}-beta.1.1`, linha(nova, 'em teste nesta Beta')], [base, 'Tibia Tudo (versão original) · v' + base, linha(base, 'instalada')], [nova, 'Tibia Tudo (versão original) · v' + nova, linha(nova, 'instalada')]]) {
       await page.evaluate((t) => { document.getElementById('versao-app').textContent = 'v' + t; }, v); await page.click('#t-ajuda');
       assert.equal(await page.locator('#nov-instalado').innerText(), nome); assert.match(await page.locator('#nov-lista .atual').innerText(), selo); assert.equal(await page.locator('#nov-lista .atual').count(), 1);
       await page.click('#onde-fechar');

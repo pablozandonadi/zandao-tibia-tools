@@ -4,6 +4,7 @@ O que se cria aqui é o mesmo registro que o app cria (aparece na lista do app, 
 Só chega aqui quem a ponte confirmou como administrador do grupo; o texto recebido nunca é gravado.
 """
 import re
+from urllib.error import HTTPError
 from urllib.parse import quote
 from .botcmds import KEYS, WORLD, clean, norm
 from datetime import datetime
@@ -101,6 +102,8 @@ def default_guild_exists(name):
     """True/False se a TibiaData conhece a guild; None se não deu para conferir agora."""
     try:
         return bool((tibia_json('/guild/' + quote(name)).get('guild') or {}).get('name'))
+    except HTTPError as error:
+        return False if error.code == 404 else None  # na v5, 404 é "não existe"; o resto é falha da fonte
     except Exception:
         return None
 
