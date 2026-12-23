@@ -81,6 +81,21 @@ class AccessTests(unittest.TestCase):
   for path in ['https://evil.test','//evil.test','/auth/register','/v1/connections/../../auth/recover','/v1/connections/abc','/v1/runs?secret=x']:
    with self.assertRaises(AccessError):self.client.request(path)
   with self.assertRaises(AccessError):origin_url('http://unsafe.test')
+ def test_identity_saved_for_the_retired_server_follows_to_the_new_one(self):
+  # O servidor mudou de endereço levando as contas: a identidade antiga continua valendo, sem código de recuperação.
+  from mensagem_automatica_access import DEFAULT_ORIGIN,RETIRED_ORIGINS
+  arquivo=lambda origem:CredentialFile(origem,'beta',self.tmp.name,self.files.protect,self.files.unprotect)
+  self.assertNotIn(DEFAULT_ORIGIN,RETIRED_ORIGINS)
+  for estado in ('active','register'):  # register: primeira ativação que falhou porque o endereço antigo não respondia
+   salvo={'origin':RETIRED_ORIGINS[0],'channel':'beta','state':estado,'credential':'a'*64,'recovery':'b'*64}
+   arquivo(RETIRED_ORIGINS[0]).path.parent.mkdir(parents=True,exist_ok=True);arquivo(RETIRED_ORIGINS[0]).save(salvo)
+   pedidos=[]
+   def send(path,method='GET',body=None,credential=None):pedidos.append((path,credential));return {'ok':True}
+   InstallationClient(DEFAULT_ORIGIN,arquivo(DEFAULT_ORIGIN),send).request('/v1/connections')
+   self.assertEqual(pedidos,[('/auth/register',None)]*(estado=='register')+[('/v1/connections','a'*64)])
+   # Só vale para o servidor do app: outro endereço (variável de ambiente) não recebe a identidade antiga.
+   arquivo(RETIRED_ORIGINS[0]).save(salvo)
+   with self.assertRaises(AccessError):arquivo('https://other.test').load()
  def test_management_boot_never_exposes_bearer_and_recovery_is_explicit(self):
   api=ManagementAPI(self.client,{'personagem':'Sintético','mundo':'Antica'});boot=api.boot()
   self.assertEqual(sorted(n for n in dir(api) if not n.startswith('_')),['boot','recover','request','reveal_recovery'])
@@ -99,7 +114,7 @@ class AccessTests(unittest.TestCase):
   env={k:v for k,v in os.environ.items() if k!='AUTOMATION_PORTAL_URL'};env['LOCALAPPDATA']=self.tmp.name
   with patch.dict('sys.modules',{'webview':SimpleNamespace(create_window=window)}),patch.dict(os.environ,env,clear=True):
    self.assertTrue(open_management({'personagem':'Sintetico','mundo':'Antica','blocks':{'mundo':True}})['ok'])
-  self.assertEqual(window.call_args.kwargs['js_api']._client.origin,'https://140.238.185.24')
+  self.assertEqual(window.call_args.kwargs['js_api']._client.origin,'https://187.53.117.120')
   # Sem preferências salvas a tela abre mesmo assim, só com personagem e mundo.
   with patch.dict('sys.modules',{'webview':SimpleNamespace(create_window=window)}),patch.dict(os.environ,env,clear=True):
    self.assertTrue(open_management({'personagem':' Sintetico ','mundo':'Antica','blocks':{}})['ok'])

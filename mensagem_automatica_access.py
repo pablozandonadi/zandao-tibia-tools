@@ -21,8 +21,10 @@ ALLOWED={
  'POST':re.compile(r'^/v1/(preview|assistant/command|claim|connections(?:/'+ID+r'/pair)?|destinations|subscriptions|watches|botgroups|admin/claims|admin/botcmds/preview)$'),
  'PUT':re.compile(r'^/v1/((subscriptions|watches|botgroups)/'+ID+r'|admin/botcmds/(whatsapp|assistente)/[a-z]{2,12})$'),
  'DELETE':re.compile(r'^/v1/((connections|subscriptions|watches|botgroups)/'+ID+r'|admin/claims/[a-f0-9]{16}|admin/accounts/[a-f0-9]{32}|admin/botcmds/(whatsapp|assistente)/[a-z]{2,12})$')}
-# Servidor da VM Oracle; AUTOMATION_PORTAL_URL continua valendo como override administrativo.
-DEFAULT_ORIGIN='https://140.238.185.24'
+# Servidor da Hostinger; AUTOMATION_PORTAL_URL continua valendo como override administrativo.
+DEFAULT_ORIGIN='https://187.53.117.120'
+# Endereços antigos do mesmo servidor (as contas foram junto na mudança de 16/11/2026): a identidade salva para eles vale no atual.
+RETIRED_ORIGINS=('https://140.238.185.24',)
 class NoRedirect(HTTPRedirectHandler):
  def redirect_request(self,*args,**kwargs): raise AccessError('Redirecionamento recusado.')
 
@@ -67,6 +69,7 @@ class CredentialFile:
   try:
    if self.path.is_symlink() or self.path.stat().st_size>16384:raise ValueError()
    value=json.loads(self.unprotect(self.path.read_bytes()))
+   if self.origin==DEFAULT_ORIGIN and value.get('origin') in RETIRED_ORIGINS:value['origin']=DEFAULT_ORIGIN
    if value.get('origin')!=self.origin or value.get('channel')!=self.channel or value.get('state') not in ('active','register','recover'):raise ValueError()
    if not all(SECRET.fullmatch(value.get(k,'')) for k in ('credential','recovery')):raise ValueError()
    if value['state']=='recover' and not all(SECRET.fullmatch(value.get(k,'')) for k in ('oldRecovery','operation')):raise ValueError()
